@@ -64,43 +64,48 @@ export default function ZenithLiveApp() {
   };
 
     const handleAuth = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      const res = await fetch('/api/auth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: isSignUp ? 'signup' : 'login',
-          email,
-          password,
-          fullName,
-          age,
+  e.preventDefault();
+  setLoading(true);
+  try {
+    let out;
+    if (isSignUp) {
+      out = await supabase.auth.signUp({
+        email: email.trim().toLowerCase(),
+        password,
+        options: { data: { full_name: fullName, age: Number(age), country, bio } }
+      });
+      if (out.error) throw out.error;
+      // Create profile row immediately so Discover shows you
+      if (out.data.user) {
+        await supabase.from('profiles').upsert({
+          id: out.data.user.id,
+          full_name: fullName,
+          email: email.trim().toLowerCase(),
+          age: Number(age),
           country,
           bio,
-        }),
-      });
-      const out = await res.json();
-      if (!out.ok) {
-        setLoading(false);
-        return alert(out.error || 'Authentication failed.');
+          coins: 50,
+          is_vip: false,
+          is_verified: false
+        });
       }
-      if (out.session) {
-        await supabase.auth.setSession(out.session);
-      }
-      if (out.user) {
-        setCurrentUser(out.user);
-        await fetchProfile(out.user.id);
-        await fetchUsers();
-      }
-      setLoading(false);
-      setShowAuth(false);
-      alert(isSignUp ? 'Welcome to Zenith Live! +50 Coins credited.' : 'Welcome back to Zenith Live!');
-    } catch (err) {
-      setLoading(false);
-      alert('Network error: ' + err.message);
+      alert('Welcome to Zenith Live! +50 Coins credited. Check your email to confirm, then Sign In.');
+      setIsSignUp(false);
+    } else {
+      out = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+      if (out.error) throw out.error;
+      setCurrentUser(out.data.user);
+      await fetchProfile(out.data.user.id);
+      await fetchUsers();
+      alert('Welcome back to Zenith Live!');
     }
-  };
+    setLoading(false);
+    setShowAuth(false);
+  } catch (err) {
+    setLoading(false);
+    alert(err.message || 'Authentication failed.');
+  }
+};
   
 
   const isVip = myProfile?.is_vip || false;
