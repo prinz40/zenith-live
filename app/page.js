@@ -35,8 +35,6 @@ export default function ZenithLiveApp() {
   const [loading, setLoading] = useState(false);
   const [showPaywall, setShowPaywall] = useState(false);
   const [authMessage, setAuthMessage] = useState('');
-
-  // --- PROFILE EDIT STATE (NEW - ProfileHub built-in) ---
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [editName, setEditName] = useState('');
   const [editAge, setEditAge] = useState('22');
@@ -97,7 +95,6 @@ export default function ZenithLiveApp() {
     if (data) setUsers(data);
   };
 
-  // --- SAVE EDITED PROFILE (NEW) ---
   const handleSaveProfile = async () => {
     if (!currentUser) return;
     if (!editName.trim()) { setAuthMessage('Please enter your full name.'); return; }
@@ -123,7 +120,6 @@ export default function ZenithLiveApp() {
     } finally { setSavingProfile(false); }
   };
 
-  // --- AVATAR UPLOAD (NEW) ---
   const handleAvatarUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file || !currentUser) return;
@@ -193,7 +189,7 @@ export default function ZenithLiveApp() {
       setAuthMessage(err.message || 'Authentication failed.');
     } finally { setLoading(false); }
   };
-
+  
   const isVip = myProfile?.is_vip || false;
 
   const requireVip = (action) => {
@@ -341,10 +337,10 @@ export default function ZenithLiveApp() {
                     </div>
                     <textarea placeholder="Your Bio..." value={editBio} onChange={(e) => setEditBio(e.target.value)} rows={3} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" />
                     <div className="flex gap-2">
-                      <button onClick={handleSaveProfile} disabled={savingProfile} className="flex-1 zenith-gold py-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1"><Save className="w-4 h-4" /> {savingProfile ? 'Saving...' : ' 'Save Profile'}</button>
+                      <button onClick={handleSaveProfile} disabled={savingProfile} className="flex-1 zenith-gold py-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1"><Save className="w-4 h-4" /> {savingProfile ? 'Saving...' : 'Save Profile'}</button>
                       <button onClick={() => setIsEditingProfile(false)} className="px-5 py-3 rounded-xl bg-slate-800 text-xs font-bold">Cancel</button>
                     </div>
-                                        <p className="text-[10px] text-slate-500 text-center flex items-center justify-center gap-1"><Check className="w-3 h-3 text-emerald-400" /> Changes show instantly in Discover & Feed.</p>
+                    <p className="text-[10px] text-slate-500 text-center flex items-center justify-center gap-1"><Check className="w-3 h-3 text-emerald-400" /> Changes show instantly in Discover & Feed.</p>
                   </div>
                 )}
               </>
@@ -420,5 +416,4 @@ export default function ZenithLiveApp() {
       </nav>
     </div>
   );
-                        }
-                                              
+    }
