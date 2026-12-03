@@ -10,7 +10,7 @@ import AdminHub, { FOUNDER_EMAIL } from '../components/AdminHub';
 
 import {
   Flame, Globe, Compass, Gamepad2, Video, MessageCircle,
-  Crown, Lock, Coins, Search, ShieldCheck, Sparkles, X, User, LogOut
+  Crown, Lock, Coins, Search, ShieldCheck, Sparkles, X, User, LogOut, Pencil, Camera, Save, Check
 } from 'lucide-react';
 
 const COUNTRIES = ['All Countries', 'Nigeria', 'Ghana', 'Kenya', 'South Africa', 'USA', 'UK', 'Canada', 'Brazil', 'Germany', 'France', 'Italy', 'Spain', 'Netherlands', 'UAE', 'India', 'Philippines', 'Japan', 'Australia', 'Mexico', 'Colombia'];
@@ -36,6 +36,16 @@ export default function ZenithLiveApp() {
   const [showPaywall, setShowPaywall] = useState(false);
   const [authMessage, setAuthMessage] = useState('');
 
+  // --- PROFILE EDIT STATE (NEW - ProfileHub built-in) ---
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editAge, setEditAge] = useState('22');
+  const [editCountry, setEditCountry] = useState('Nigeria');
+  const [editBio, setEditBio] = useState('');
+  const [editAvatar, setEditAvatar] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+
   useEffect(() => {
     const init = async () => {
       const { data: { session } } = await supabase.auth.getSession();
@@ -56,19 +66,79 @@ export default function ZenithLiveApp() {
 
   const fetchProfile = async (uid) => {
     const profile = await getCurrentProfile();
-    if (profile) setMyProfile(profile);
-    else {
-      // Try direct fetch as fallback
-      const { data, error } = await supabase.from('profiles').select('*').eq('id', uid).single();
-      if (data) setMyProfile(data);
-      else console.log('[ZENITH] fetchProfile failed:', error?.message);
+    if (profile) {
+      setMyProfile(profile);
+      syncEditForm(profile);
+      return;
     }
+    const { data, error } = await supabase.from('profiles').select('*').eq('id', uid).single();
+    if (data) {
+      setMyProfile(data);
+      syncEditForm(data);
+    } else console.log('[ZENITH] fetchProfile failed:', error?.message);
+  };
+
+  const syncEditForm = (p) => {
+    setEditName(p.full_name || '');
+    setEditAge(String(p.age || 22));
+    setEditCountry(p.country || 'Nigeria');
+    setEditBio(p.bio || '');
+    setEditAvatar(p.avatar_url || '');
+  };
+
+  const refreshProfile = async () => {
+    if (currentUser) await fetchProfile(currentUser.id);
+    await fetchUsers();
   };
 
   const fetchUsers = async () => {
     const { data, error } = await supabase.from('profiles').select('*').order('created_at', { ascending: false }).limit(40);
     if (error) console.log('[ZENITH] fetchUsers failed - Check RLS:', error.message);
     if (data) setUsers(data);
+  };
+
+  // --- SAVE EDITED PROFILE (NEW) ---
+  const handleSaveProfile = async () => {
+    if (!currentUser) return;
+    if (!editName.trim()) { setAuthMessage('Please enter your full name.'); return; }
+    const ageNum = Number(editAge);
+    if (ageNum < 18) { setAuthMessage('You must be 18+ to join Zenith Live.'); return; }
+    setSavingProfile(true);
+    try {
+      const { data, error } = await supabase.from('profiles').update({
+        full_name: editName.trim(),
+        age: ageNum,
+        country: editCountry,
+        bio: editBio.trim(),
+        avatar_url: editAvatar.trim() || null,
+        updated_at: new Date().toISOString(),
+      }).eq('id', currentUser.id).select().single();
+      if (error) throw error;
+      setMyProfile(data);
+      setIsEditingProfile(false);
+      setAuthMessage('Profile updated successfully! ✅');
+      await fetchUsers();
+    } catch (err) {
+      setAuthMessage('Could not save profile: ' + err.message);
+    } finally { setSavingProfile(false); }
+  };
+
+  // --- AVATAR UPLOAD (NEW) ---
+  const handleAvatarUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !currentUser) return;
+    setUploadingAvatar(true);
+    try {
+      const ext = file.name.split('.').pop();
+      const path = `${currentUser.id}-${Date.now()}.${ext}`;
+      const { error: uploadError } = await supabase.storage.from('avatars').upload(path, file, { upsert: true });
+      if (uploadError) throw uploadError;
+      const { data } = supabase.storage.from('avatars').getPublicUrl(path);
+      setEditAvatar(data.publicUrl);
+      setAuthMessage('Photo uploaded! Tap Save Profile to apply it.');
+    } catch (err) {
+      setAuthMessage('Upload failed: ' + err.message + ' — You can paste an image link in Avatar URL instead.');
+    } finally { setUploadingAvatar(false); }
   };
 
   const handleAuth = async (e) => {
@@ -79,7 +149,6 @@ export default function ZenithLiveApp() {
       const ageNum = Number(age);
       if (isSignUp && ageNum < 18) throw new Error('You must be 18+ to join Zenith Live.');
       if (isSignUp && !fullName.trim()) throw new Error('Please enter your full name.');
-
       if (isSignUp) {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim().toLowerCase(),
@@ -101,7 +170,6 @@ export default function ZenithLiveApp() {
           });
           if (profileError) throw new Error('Profile could not be saved. Check Supabase RLS for profiles table: ' + profileError.message);
         }
-        // If email confirmation is ON, user must confirm first
         if (!data.session) {
           setAuthMessage('Account created! Check your email to confirm, then Sign In. +50 Coins will appear after you sign in.');
           setIsSignUp(false);
@@ -123,9 +191,7 @@ export default function ZenithLiveApp() {
       }
     } catch (err) {
       setAuthMessage(err.message || 'Authentication failed.');
-    } finally {
-      setLoading(false);
-    }
+    } finally { setLoading(false); }
   };
 
   const isVip = myProfile?.is_vip || false;
@@ -136,19 +202,16 @@ export default function ZenithLiveApp() {
     action();
   };
 
-  // VIP must be paid via Paystack/Flutterwave - this is placeholder until payment is connected
-  // Do NOT auto-activate VIP for free in production
   const activateVip = async () => {
     setShowPaywall(false);
     setAuthMessage('VIP payment coming soon. Please contact Founder to activate VIP manually for now.');
   };
 
-  // Age verification must be real ID / DOB check, not a one-click button
   const verifyAge18 = async () => {
     if (!currentUser) return;
     const ageNum = myProfile?.age || Number(age);
     if (ageNum < 18) { setAuthMessage('You must be 18+ to verify.'); return; }
-    setAuthMessage('Age verification request sent. Founder will verify your ID / selfie before Verified Badge is given. This stops fake accounts.');
+    setAuthMessage('Age verification request sent. Founder will verify your ID / selfie before Verified Badge is given.');
   };
 
   const filteredUsers = users.filter((u) => {
@@ -159,7 +222,7 @@ export default function ZenithLiveApp() {
   });
 
   return (
-    <div className="min-h-screen bg-[#06060c] text-white pb-24 max-w-md mx-auto border-x border-amber-500/20">
+    <div className="min-h-[100dvh] flex flex-col bg-[#06060c] text-white max-w-md mx-auto border-x border-amber-500/20">
       <header className="sticky top-0 z-30 bg-[#06060c]/95 backdrop-blur border-b border-amber-500/20 px-4 py-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-xl zenith-gold flex items-center justify-center font-black text-lg">Z</div>
@@ -180,7 +243,7 @@ export default function ZenithLiveApp() {
 
       {authMessage && <div className="mx-4 mt-3 bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-3 rounded-xl">{authMessage}</div>}
 
-      <main className="p-4 space-y-4">
+      <main className="flex-1 p-4 space-y-4 pb-24">
         {activeTab === 'discover' && (
           <>
             {!currentUser && (
@@ -211,6 +274,7 @@ export default function ZenithLiveApp() {
                     <span className="text-[10px] font-bold text-emerald-400">● {u.country}</span>
                     {u.is_vip && <Crown className="w-3.5 h-3.5 text-amber-400" />}
                   </div>
+                  {u.avatar_url && <img src={u.avatar_url} alt={u.full_name} className="w-12 h-12 rounded-full object-cover border border-amber-500/40" />}
                   <div>
                     <p className="font-extrabold text-sm flex items-center gap-1 truncate">{u.full_name}, {u.age} {u.is_verified && <ShieldCheck className="w-3.5 h-3.5 text-sky-400 shrink-0" />}</p>
                     <p className="text-[11px] text-slate-300 line-clamp-2 mt-0.5">{u.bio}</p>
@@ -225,29 +289,64 @@ export default function ZenithLiveApp() {
           </>
         )}
         {activeTab === 'feed' && <SocialHub currentUser={currentUser} myProfile={myProfile} requireVip={requireVip} />}
-        {activeTab === 'play' && <PlayLounge currentUser={currentUser} myProfile={myProfile} refreshProfile={() => currentUser && fetchProfile(currentUser.id)} requireVip={requireVip} />}
-        {activeTab === 'live' && <LiveCallHub currentUser={currentUser} myProfile={myProfile} activeCallUser={activeCallUser} setActiveCallUser={setActiveCallUser} refreshProfile={() => currentUser && fetchProfile(currentUser.id)} requireVip={requireVip} />}
+        {activeTab === 'play' && <PlayLounge currentUser={currentUser} myProfile={myProfile} refreshProfile={refreshProfile} requireVip={requireVip} />}
+        {activeTab === 'live' && <LiveCallHub currentUser={currentUser} myProfile={myProfile} activeCallUser={activeCallUser} setActiveCallUser={setActiveCallUser} refreshProfile={refreshProfile} requireVip={requireVip} />}
         {activeTab === 'inbox' && <InboxHub currentUser={currentUser} myProfile={myProfile} users={users} selectedChatUser={selectedChatUser} setSelectedChatUser={setSelectedChatUser} requireVip={requireVip} />}
-        {activeTab === 'wallet' && <WalletHub currentUser={currentUser} myProfile={myProfile} users={users} refreshProfile={() => currentUser && fetchProfile(currentUser.id)} />}
+        {activeTab === 'wallet' && <WalletHub currentUser={currentUser} myProfile={myProfile} users={users} refreshProfile={refreshProfile} />}
         {activeTab === 'admin' && <AdminHub currentUser={currentUser} users={users} refreshUsers={fetchUsers} />}
+
         {activeTab === 'profile' && (
           <div className="zenith-card rounded-3xl p-5 space-y-4">
             {currentUser && myProfile ? (
               <>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2 className="font-black text-lg text-amber-400 flex items-center gap-1.5">{myProfile.full_name}, {myProfile.age} {myProfile.is_verified && <ShieldCheck className="w-4 h-4 text-sky-400" />}</h2>
-                    <p className="text-xs text-slate-400">{myProfile.country} • {myProfile.coins} Zenith Coins</p>
+                {!isEditingProfile ? (
+                  <>
+                    <div className="flex items-center gap-3">
+                      {myProfile.avatar_url ? (
+                        <img src={myProfile.avatar_url} alt="avatar" className="w-16 h-16 rounded-full object-cover border-2 border-amber-400" />
+                      ) : (
+                        <div className="w-16 h-16 rounded-full bg-slate-800 flex items-center justify-center"><User className="w-7 h-7 text-amber-400" /></div>
+                      )}
+                      <div className="flex-1">
+                        <h2 className="font-black text-lg text-amber-400 flex items-center gap-1.5">{myProfile.full_name}, {myProfile.age} {myProfile.is_verified && <ShieldCheck className="w-4 h-4 text-sky-400" />}</h2>
+                        <p className="text-xs text-slate-400">{myProfile.country} • {myProfile.coins} Zenith Coins</p>
+                        <p className="text-[11px] text-slate-500 truncate">{currentUser.email}</p>
+                      </div>
+                      <span className={`px-3 py-1 rounded-full text-xs font-extrabold ${isVip ? 'zenith-gold' : 'bg-slate-800 text-slate-300'}`}>{isVip ? 'ROYAL VIP' : 'FREE TIER'}</span>
+                    </div>
+                    <p className="text-xs text-slate-300 bg-[#06060c] p-3 rounded-xl border border-amber-500/15">{myProfile.bio || 'No bio yet — tap Edit Profile to add one.'}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button onClick={() => { syncEditForm(myProfile); setIsEditingProfile(true); }} className="flex-1 bg-amber-500 text-black py-2.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1"><Pencil className="w-3.5 h-3.5" /> Edit Profile</button>
+                      {!isVip && <button onClick={() => setShowPaywall(true)} className="flex-1 zenith-gold py-2.5 rounded-xl text-xs font-extrabold">Upgrade VIP</button>}
+                      {!myProfile.is_verified && <button onClick={verifyAge18} className="px-3.5 py-2.5 rounded-xl zenith-royal text-xs font-extrabold">Verify 18+</button>}
+                      {currentUser?.email === FOUNDER_EMAIL && (<button onClick={() => setActiveTab('admin')} className="px-3.5 py-2.5 rounded-xl bg-rose-600 text-xs font-extrabold">Admin Panel</button>)}
+                      <button onClick={() => supabase.auth.signOut()} className="px-3.5 py-2.5 rounded-xl bg-slate-800 text-xs font-bold flex items-center gap-1"><LogOut className="w-3.5 h-3.5" /> Logout</button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="space-y-3">
+                    <h3 className="font-black text-amber-400 flex items-center gap-2"><Pencil className="w-4 h-4" /> Edit Your Profile</h3>
+                    <div className="flex items-center gap-3">
+                      {editAvatar ? <img src={editAvatar} alt="preview" className="w-16 h-16 rounded-full object-cover border-2 border-amber-400" /> : <div className="w-16 h-16 rounded-full bg-slate-800 flex items-center justify-center"><Camera className="w-6 h-6 text-slate-400" /></div>}
+                      <label className="flex-1 cursor-pointer bg-slate-800 py-2.5 rounded-xl text-xs font-bold text-center">
+                        {uploadingAvatar ? 'Uploading...' : 'Upload Photo'}
+                        <input type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} />
+                      </label>
+                    </div>
+                    <input placeholder="Avatar Image URL (optional)" value={editAvatar} onChange={(e) => setEditAvatar(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" />
+                    <input placeholder="Full Name" value={editName} onChange={(e) => setEditName(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" />
+                    <div className="flex gap-2">
+                      <input type="number" min="18" max="99" placeholder="Age" value={editAge} onChange={(e) => setEditAge(e.target.value)} className="w-24 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" />
+                      <select value={editCountry} onChange={(e) => setEditCountry(e.target.value)} className="flex-1 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm">{COUNTRIES.slice(1).map((c) => <option key={c} value={c}>{c}</option>)}</select>
+                    </div>
+                    <textarea placeholder="Your Bio..." value={editBio} onChange={(e) => setEditBio(e.target.value)} rows={3} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" />
+                    <div className="flex gap-2">
+                      <button onClick={handleSaveProfile} disabled={savingProfile} className="flex-1 zenith-gold py-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1"><Save className="w-4 h-4" /> {savingProfile ? 'Saving...' : ' 'Save Profile'}</button>
+                      <button onClick={() => setIsEditingProfile(false)} className="px-5 py-3 rounded-xl bg-slate-800 text-xs font-bold">Cancel</button>
+                    </div>
+                                        <p className="text-[10px] text-slate-500 text-center flex items-center justify-center gap-1"><Check className="w-3 h-3 text-emerald-400" /> Changes show instantly in Discover & Feed.</p>
                   </div>
-                  <span className={`px-3 py-1 rounded-full text-xs font-extrabold ${isVip ? 'zenith-gold' : 'bg-slate-800 text-slate-300'}`}>{isVip ? 'ROYAL VIP' : 'FREE TIER'}</span>
-                </div>
-                <p className="text-xs text-slate-300 bg-[#06060c] p-3 rounded-xl border border-amber-500/15">{myProfile.bio}</p>
-                <div className="flex flex-wrap gap-2">
-                  {!isVip && <button onClick={() => setShowPaywall(true)} className="flex-1 zenith-gold py-2.5 rounded-xl text-xs font-extrabold">Upgrade VIP</button>}
-                  {!myProfile.is_verified && <button onClick={verifyAge18} className="px-3.5 py-2.5 rounded-xl zenith-royal text-xs font-extrabold">Verify 18+</button>}
-                  {currentUser?.email === FOUNDER_EMAIL && (<button onClick={() => setActiveTab('admin')} className="px-3.5 py-2.5 rounded-xl bg-rose-600 text-xs font-extrabold">Admin Panel</button>)}
-                  <button onClick={() => supabase.auth.signOut()} className="px-3.5 py-2.5 rounded-xl bg-slate-800 text-xs font-bold flex items-center gap-1"><LogOut className="w-3.5 h-3.5" /> Logout</button>
-                </div>
+                )}
               </>
             ) : (
               <div className="text-center py-6 space-y-3">
@@ -321,4 +420,5 @@ export default function ZenithLiveApp() {
       </nav>
     </div>
   );
-}
+                        }
+                                              
