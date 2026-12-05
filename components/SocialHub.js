@@ -130,12 +130,20 @@ export default function SocialHub({ currentUser, myProfile, requireVip }) {
     setFeedMessage('Post deleted.');
   };
 
-  const handleSavePost = async (post) => {
+    const handleSavePost = async (post) => {
     if (!currentUser) { setFeedMessage('Login to save posts.'); return; }
     const isSaved = savedIds.has(post.id);
     const newSaved = new Set(savedIds);
-    if (isSaved) { newSaved.delete(post.id); await supabase.from('saved_posts').delete().eq('post_id', post.id).eq('user_id', currentUser.id); setFeedMessage('Removed from saved.'); }
-    else { newSaved.add(post.id); await supabase.from('saved_posts').insert({ post_id: post.id, user_id: currentUser.id }); setFeedMessage('Saved! Find it in your Saved Posts.'); }
+    if (isSaved) {
+      newSaved.delete(post.id);
+      await supabase.from('saved_posts').delete().eq('post_id', post.id).eq('user_id', currentUser.id);
+      setFeedMessage('Removed from saved.');
+    } else {
+      newSaved.add(post.id);
+      const { error } = await supabase.from('saved_posts').insert({ post_id: post.id, user_id: currentUser.id });
+      if (error) { setFeedMessage('Save failed: ' + error.message); console.log(error); return; }
+      setFeedMessage('Saved! Find it in your Saved Posts.');
+    }
     setSavedIds(newSaved);
     setOpenMenuId(null);
   };
