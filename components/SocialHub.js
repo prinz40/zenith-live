@@ -1,7 +1,7 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
-import { Image as ImageIcon, Heart, Users, Plus, Send, Crown, MoreHorizontal, Bookmark, Flag, Trash2, X, Maximize2 } from 'lucide-react';
+import { Image as ImageIcon, Heart, Users, Plus, Send, Crown, MoreHorizontal, Bookmark, Flag, Trash2, X, Maximize2, Camera, FolderOpen, Video as VideoIcon, Images } from 'lucide-react';
 export default function SocialHub({ currentUser, myProfile, requireVip }) {
   const [subTab, setSubTab] = useState('feed');
   const [posts, setPosts] = useState([]);
@@ -22,26 +22,28 @@ export default function SocialHub({ currentUser, myProfile, requireVip }) {
   const [groupDesc, setGroupDesc] = useState('');
   const [showGroupForm, setShowGroupForm] = useState(false);
   const [likingId, setLikingId] = useState(null);
+  const [showMediaPicker, setShowMediaPicker] = useState(false);
+  const galleryRef = useRef(null); const videoRef2 = useRef(null); const cameraRef = useRef(null);
   useEffect(() => { fetchSocialData(); }, []);
   useEffect(() => { if (currentUser) fetchLikesAndSaves(); }, [currentUser]);
   useEffect(() => {
     const channel = supabase.channel('zenith-likes-live').on('postgres_changes', { event: '*', schema: 'public', table: 'post_likes' }, async (payload) => {
-      const postId = payload.new?.post_id || payload.old?.post_id;
-      if (!postId) return;
+      const postId = payload.new?.post_id || payload.old?.post_id; if (!postId) return;
       const { count } = await supabase.from('post_likes').select('*', { count: 'exact', head: true }).eq('post_id', postId);
       if (count !== null) setPosts(prev => prev.map(p => p.id === postId ? { ...p, likes_count: count } : p));
     }).subscribe();
     return () => { supabase.removeChannel(channel); };
   }, []);
-  const handleFilePick = (e) => { const f = e.target.files[0]; if (!f) return; setFile(f); setPreviewUrl(URL.createObjectURL(f)); };
+  const handleFilePick = (e) => { const f = e.target.files[0]; if (!f) return; setFile(f); if (previewUrl) URL.revokeObjectURL(previewUrl); setPreviewUrl(URL.createObjectURL(f)); setShowMediaPicker(false); };
   const fetchSocialData = async () => {
     const { data: postData, error: postError } = await supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(50);
     if (postError) console.log('[ZENITH Feed] fetch posts failed:', postError.message);
     if (postData) {
       const { data: allLikes } = await supabase.from('post_likes').select('post_id');
-      const counts = {};
-      (allLikes || []).forEach(l => { counts[l.post_id] = (counts[l.post_id] || 0) + 1; });
-      const synced = postData.map(p => ({ ...p, likes_count: counts[p.id] ?? p.likes_count ?? 0 }));
+      const counts = {}; (allLikes || []).forEach(l => { counts[l.post_id] = (counts[l.post_id] || 0) + 1; });
+      const { data: profs } = await supabase.from('profiles').select('id,avatar_url,last_seen,is_online');
+      const profMap = {}; (profs || []).forEach(p => profMap[p.id] = p);
+      const synced = postData.map(p => ({ ...p, likes_count: counts[p.id] ?? p.likes_count ?? 0, author_avatar_url: p.author_avatar_url || profMap[p.user_id]?.avatar_url || null, author_online: profMap[p.user_id] ? (profMap[p.user_id].is_online !== false) : true }));
       setPosts(synced);
     }
     const { data: groupData } = await supabase.from('groups').select('*').order('created_at', { ascending: false }).limit(30);
@@ -61,7 +63,7 @@ export default function SocialHub({ currentUser, myProfile, requireVip }) {
     try {
       let mediaUrl = null; let mediaType = 'text';
       if (file) {
-        if (file.size > 10 * 1024 * 1024) throw new Error('File too large. Max 10MB for photo/video.');
+        if (file.size > 50 * 1024 * 1024) throw new Error('File too large. Max 50MB for photo/video.');
         const ext = file.name.split('.').pop(); const filePath = `${currentUser.id}/${Date.now()}.${ext}`;
         const { error: upErr } = await supabase.storage.from('zenith-media').upload(filePath, file);
         if (upErr) throw new Error('Upload failed: ' + upErr.message);
@@ -70,7 +72,7 @@ export default function SocialHub({ currentUser, myProfile, requireVip }) {
       }
       const authorName = myProfile?.full_name || currentUser.user_metadata?.full_name || currentUser.email?.split('@')[0] || 'Zenith Member';
       const authorCountry = myProfile?.country || currentUser.user_metadata?.country || 'Global';
-      const { error: insertError } = await supabase.from('posts').insert({ user_id: currentUser.id, author_name: authorName, author_country: authorCountry, is_vip: myProfile?.is_vip || false, caption, media_url: mediaUrl, media_type: mediaType, likes_count: 0 });
+      const { error: insertError } = await supabase.from('posts').insert({ user_id: currentUser.id, author_name: authorName, author_country: authorCountry, author_avatar_url: myProfile?.avatar_url || null, is_vip: myProfile?.is_vip || false, caption, media_url: mediaUrl, media_type: mediaType, likes_count: 0 });
       if (insertError) throw new Error('Post could not be saved: ' + insertError.message);
       setCaption(''); setFile(null); setPreviewUrl(null); setFeedMessage('Posted! Your post is live on Global Feed.'); await fetchSocialData();
     } catch (err) { setFeedMessage(err.message); } finally { setPosting(false); }
@@ -84,39 +86,18 @@ export default function SocialHub({ currentUser, myProfile, requireVip }) {
   };
   const handleLike = async (post) => {
     if (!currentUser) { setFeedMessage('Login to like posts.'); return; }
-    if (likingId === post.id) return;
-    setLikingId(post.id);
-    const isLiked = likedIds.has(post.id);
-    const oldCount = post.likes_count || 0;
-    const newLiked = new Set(likedIds);
-    if (isLiked) newLiked.delete(post.id); else newLiked.add(post.id);
-    setLikedIds(newLiked);
+    if (likingId === post.id) return; setLikingId(post.id);
+    const isLiked = likedIds.has(post.id); const oldCount = post.likes_count || 0;
+    const newLiked = new Set(likedIds); if (isLiked) newLiked.delete(post.id); else newLiked.add(post.id); setLikedIds(newLiked);
     setPosts(prev => prev.map(p => p.id === post.id ? { ...p, likes_count: Math.max(0, oldCount + (isLiked ? -1 : 1)) } : p));
     try {
-      if (isLiked) {
-        const { error } = await supabase.from('post_likes').delete().eq('post_id', post.id).eq('user_id', currentUser.id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from('post_likes').insert({ post_id: post.id, user_id: currentUser.id });
-        if (error) throw error;
-      }
+      if (isLiked) { const { error } = await supabase.from('post_likes').delete().eq('post_id', post.id).eq('user_id', currentUser.id); if (error) throw error; }
+      else { const { error } = await supabase.from('post_likes').insert({ post_id: post.id, user_id: currentUser.id }); if (error) throw error; }
       const { count } = await supabase.from('post_likes').select('*', { count: 'exact', head: true }).eq('post_id', post.id);
-      if (count !== null) {
-        setPosts(prev => prev.map(p => p.id === post.id ? { ...p, likes_count: count } : p));
-        await supabase.from('posts').update({ likes_count: count }).eq('id', post.id);
-      }
-    } catch (err) {
-      setLikedIds(likedIds);
-      setPosts(prev => prev.map(p => p.id === post.id ? { ...p, likes_count: oldCount } : p));
-      setFeedMessage('Like failed: ' + err.message + ' — Run the Likes SQL again in Supabase.');
-    } finally { setLikingId(null); }
+      if (count !== null) { setPosts(prev => prev.map(p => p.id === post.id ? { ...p, likes_count: count } : p)); await supabase.from('posts').update({ likes_count: count }).eq('id', post.id); }
+    } catch (err) { setLikedIds(likedIds); setPosts(prev => prev.map(p => p.id === post.id ? { ...p, likes_count: oldCount } : p)); setFeedMessage('Like failed: ' + err.message); } finally { setLikingId(null); }
   };
-  const handleDeletePost = async (post) => {
-    if (!confirm('Delete this post?')) return;
-    const { error } = await supabase.from('posts').delete().eq('id', post.id);
-    if (error) { setFeedMessage('Delete failed: ' + error.message); return; }
-    setPosts(prev => prev.filter(p => p.id !== post.id)); setOpenMenuId(null); setFeedMessage('Post deleted.');
-  };
+  const handleDeletePost = async (post) => { if (!confirm('Delete this post?')) return; const { error } = await supabase.from('posts').delete().eq('id', post.id); if (error) { setFeedMessage('Delete failed: ' + error.message); return; } setPosts(prev => prev.filter(p => p.id !== post.id)); setOpenMenuId(null); setFeedMessage('Post deleted.'); };
   const handleSavePost = async (post) => {
     if (!currentUser) { setFeedMessage('Login to save posts.'); return; }
     const isSaved = savedIds.has(post.id); const newSaved = new Set(savedIds);
@@ -141,14 +122,35 @@ export default function SocialHub({ currentUser, myProfile, requireVip }) {
         <form onSubmit={handleCreatePost} className="zenith-card rounded-2xl p-3.5 space-y-2.5">
           <textarea rows="2" placeholder="Share a status, dating vibe, or upload photo/video..." value={caption} onChange={(e) => setCaption(e.target.value)} className="w-full bg-[#06060c] border border-slate-800 rounded-xl p-2.5 text-xs focus:outline-none focus:border-amber-500" />
           {previewUrl && (<div className="relative">{file?.type.startsWith('video') ? (<video src={previewUrl} controls className="w-full max-h-96 rounded-xl bg-black object-contain" />) : (<img src={previewUrl} alt="Preview" className="w-full max-h-96 rounded-xl bg-black object-contain" />)}<button type="button" onClick={() => { setFile(null); setPreviewUrl(null); }} className="absolute top-2 right-2 bg-black/70 text-white rounded-full p-1.5"><X className="w-4 h-4" /></button><p className="text-[10px] text-slate-400 mt-1">Preview — this is exactly how it will look</p></div>)}
-          <div className="flex items-center justify-between"><label className="flex items-center gap-1.5 text-xs text-amber-400 font-bold cursor-pointer bg-[#06060c] px-3 py-1.5 rounded-xl border border-amber-500/30"><ImageIcon className="w-3.5 h-3.5" /> {file ? 'Change Photo / Video' : 'Photo / Video'}<input type="file" accept="image/*,video/*" onChange={handleFilePick} className="hidden" /></label><button disabled={posting} type="submit" className="zenith-gold px-4 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1"><Send className="w-3.5 h-3.5" /> {posting ? 'Posting...' : 'Post'}</button></div>
+          <input ref={galleryRef} type="file" accept="image/*" onChange={handleFilePick} className="hidden" />
+          <input ref={videoRef2} type="file" accept="video/*" onChange={handleFilePick} className="hidden" />
+          <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={handleFilePick} className="hidden" />
+          <div className="flex items-center justify-between gap-2">
+            <button type="button" onClick={() => setShowMediaPicker(!showMediaPicker)} className="flex items-center gap-1.5 text-xs text-amber-400 font-bold cursor-pointer bg-[#06060c] px-3 py-2 rounded-xl border border-amber-500/30"><ImageIcon className="w-3.5 h-3.5" /> {file ? 'Change Photo / Video' : 'Photo / Video'} ↓</button>
+            <button disabled={posting} type="submit" className="zenith-gold px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1"><Send className="w-3.5 h-3.5" /> {posting ? 'Posting...' : 'Post'}</button>
+          </div>
+          {showMediaPicker && (
+            <div className="bg-[#06060c] border border-amber-500/20 rounded-2xl p-3 space-y-2">
+              <p className="text-[11px] font-bold text-slate-300">Choose where to pick from — Direct to Gallery / Folders:</p>
+              <div className="grid grid-cols-3 gap-2">
+                <button type="button" onClick={() => galleryRef.current?.click()} className="bg-[#121224] border border-slate-700 rounded-xl py-3 flex flex-col items-center gap-1"><Images className="w-5 h-5 text-amber-400" /><span className="text-[10px] font-bold">Gallery</span><span className="text-[9px] text-slate-400">Photos / Folders</span></button>
+                <button type="button" onClick={() => videoRef2.current?.click()} className="bg-[#121224] border border-slate-700 rounded-xl py-3 flex flex-col items-center gap-1"><VideoIcon className="w-5 h-5 text-purple-400" /><span className="text-[10px] font-bold">Video</span><span className="text-[9px] text-slate-400">Videos Folder</span></button>
+                <button type="button" onClick={() => cameraRef.current?.click()} className="bg-[#121224] border border-slate-700 rounded-xl py-3 flex flex-col items-center gap-1"><Camera className="w-5 h-5 text-emerald-400" /><span className="text-[10px] font-bold">Camera</span><span className="text-[9px] text-slate-400">Take Now</span></button>
+              </div>
+              <button type="button" onClick={() => setShowMediaPicker(false)} className="w-full text-[10px] text-slate-400">Close Picker</button>
+            </div>
+          )}
           {!currentUser && <p className="text-[11px] text-slate-400">You must be logged in to post. Your post will appear instantly after login.</p>}
         </form>
         <div className="space-y-3">
           {posts.length === 0 && <p className="text-center text-xs text-slate-400 py-6">No posts yet—be the first to post on Zenith Live!</p>}
           {posts.map((p) => (
             <div key={p.id} className="zenith-card rounded-2xl p-3.5 space-y-2.5 relative">
-              <div className="flex items-center justify-between"><div><p className="font-bold text-xs flex items-center gap-1">{p.author_name} {p.is_vip && <Crown className="w-3.5 h-3.5 text-amber-400" />}</p><p className="text-[10px] text-slate-400">{p.author_country} • {new Date(p.created_at).toLocaleDateString()}</p></div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="relative shrink-0">{p.author_avatar_url ? <img src={p.author_avatar_url} alt={p.author_name} className="w-9 h-9 rounded-full object-cover border border-amber-500/40" /> : <div className="w-9 h-9 rounded-full bg-slate-800 flex items-center justify-center font-black text-amber-400 text-xs">{(p.author_name || 'Z')[0]}</div>}<span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#10101e] bg-emerald-400" /></div>
+                  <div><p className="font-bold text-xs flex items-center gap-1">{p.author_name} {p.is_vip && <Crown className="w-3.5 h-3.5 text-amber-400" />} <span className="text-[9px] text-emerald-400 font-bold">● Online</span></p><p className="text-[10px] text-slate-400">{p.author_country} • {new Date(p.created_at).toLocaleDateString()}</p></div>
+                </div>
                 <div className="relative"><button onClick={() => setOpenMenuId(openMenuId === p.id ? null : p.id)} className="p-1.5 rounded-full hover:bg-white/10"><MoreHorizontal className="w-4 h-4 text-slate-300" /></button>
                   {openMenuId === p.id && (<div className="absolute right-0 top-8 z-20 w-44 bg-[#1a1a2e] border border-slate-700 rounded-xl shadow-xl overflow-hidden">{p.user_id === currentUser?.id ? (<button onClick={() => handleDeletePost(p)} className="w-full text-left px-3 py-2.5 text-xs flex items-center gap-2 hover:bg-white/5 text-red-400"><Trash2 className="w-3.5 h-3.5" /> Delete Post</button>) : (<><button onClick={() => handleSavePost(p)} className="w-full text-left px-3 py-2.5 text-xs flex items-center gap-2 hover:bg-white/5"><Bookmark className="w-3.5 h-3.5 text-amber-400" /> {savedIds.has(p.id) ? 'Unsave Post' : 'Save Post'}</button><button onClick={() => { setShowReportFor(p.id); setOpenMenuId(null); }} className="w-full text-left px-3 py-2.5 text-xs flex items-center gap-2 hover:bg-white/5"><Flag className="w-3.5 h-3.5 text-red-400" /> Report Post</button><button onClick={() => { setPosts(prev => prev.filter(x => x.id !== p.id)); setOpenMenuId(null); }} className="w-full text-left px-3 py-2.5 text-xs flex items-center gap-2 hover:bg-white/5"><X className="w-3.5 h-3.5" /> Hide Post</button></>)}<button onClick={() => setOpenMenuId(null)} className="w-full text-left px-3 py-2.5 text-xs text-slate-400 border-t border-slate-700">Cancel</button></div>)}
                 </div></div>
