@@ -95,9 +95,9 @@ const [showTerms, setShowTerms] = useState(false);
   };
   const filteredUsers = users;
     return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#06060c] text-white max-w-md mx-auto border-x border-amber-500/20">
+        <div className="min-h-[100dvh] flex flex-col bg-[#06060c] text-white max-w-md mx-auto border-x border-amber-500/20">
       <header className="sticky top-0 z-30 bg-[#06060c]/95 backdrop-blur border-b border-amber-500/20 px-4 py-3 flex items-center justify-between">
-        <button onClick={goHome} className="flex items-center gap-2"><img src="/logo.png" alt="Zenith Live" className="w-10 h-10 rounded-lg object-cover" /><div className="text-left"><h1 className="font-black text-sm tracking-wide text-amber-400 leading-none">ZENITH LIVE</h1><span className="text-[9px] text-slate-400 font-bold">GLOBAL CONNECT & PLAY • Tap Z for Home</span></div></button>
+        <button onClick={goHome} className="flex items-center gap-3"><img src="/logo.png" alt="Zenith Live" className="w-16 h-16 rounded-xl object-cover border-2 border-amber-400 shadow-lg shadow-amber-500/40" /><div className="text-left"><h1 className="font-black text-base tracking-wide text-amber-400 leading-none">ZENITH LIVE</h1><span className="text-[9px] text-slate-400 font-bold">GLOBAL CONNECT & PLAY • Tap Logo for Home</span></div></button>
         <div className="flex items-center gap-2"><button onClick={() => setActiveTab('wallet')} className="flex items-center gap-1 bg-[#121224] border border-amber-500/40 px-2.5 py-1 rounded-full text-xs font-extrabold text-amber-400"><Coins className="w-3.5 h-3.5" /> {myProfile?.coins ?? 50}</button><button onClick={() => setShowPaywall(true)} className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold ${isVip ? 'zenith-gold' : 'zenith-royal'}`}><Crown className="w-3.5 h-3.5" /> {isVip ? 'VIP' : 'Upgrade'}</button></div>
       </header>
       {authMessage && <div className="mx-4 mt-3 bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-3 rounded-xl">{authMessage}</div>}
