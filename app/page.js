@@ -28,6 +28,8 @@ export default function ZenithLiveApp() {
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [editName, setEditName] = useState(''); const [editAge, setEditAge] = useState('22'); const [editCountry, setEditCountry] = useState('Nigeria'); const [editBio, setEditBio] = useState(''); const [editAvatar, setEditAvatar] = useState(''); const [editCover, setEditCover] = useState('');
   const [savingProfile, setSavingProfile] = useState(false); const [uploadingAvatar, setUploadingAvatar] = useState(false); const [uploadingCover, setUploadingCover] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
+const [showTerms, setShowTerms] = useState(false);
   const [showVerify, setShowVerify] = useState(false); const [verifyStep, setVerifyStep] = useState(1); const [verifySelfie, setVerifySelfie] = useState(null); const [verifySubmitting, setVerifySubmitting] = useState(false); const [cameraError, setCameraError] = useState('');
   const [verifyProgress, setVerifyProgress] = useState(0); const [verifyStatus, setVerifyStatus] = useState('Put your face in the oval');
   const [showAvatarPicker, setShowAvatarPicker] = useState(false); const [showCoverPicker, setShowCoverPicker] = useState(false);
@@ -184,6 +186,24 @@ export default function ZenithLiveApp() {
           </div>
         </div>
       )}
+      {/* ZENITH LIVE FOOTER */}
+<div className="text-center text-xs text-gray-400 py-6">
+  <p>© 2026 ZENITH LIVE - Global Connect & Play | 18+ Only</p>
+  <button onClick={()=>setShowPrivacy(true)} className="underline mx-2">Privacy Policy</button>
+  <button onClick={()=>setShowTerms(true)} className="underline mx-2">Terms of Service</button>
+</div>
+
+{showPrivacy && (
+  <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50" onClick={()=>setShowPrivacy(false)}>
+    <div className="bg-white text-black rounded-xl p-5 max-w-md"><h2 className="font-bold">Privacy Policy</h2><p className="text-sm mt-2">18+ Only. We collect Name, Age, Country, Bio, Photo, Email. We never show your email, password or verification selfie to others. Selfie is for 18+ check only. We do not sell data.</p><button onClick={()=>setShowPrivacy(false)} className="mt-4 bg-blue-600 text-white px-4 py-2 rounded">Close</button></div>
+  </div>
+)}
+
+{showTerms && (
+  <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50" onClick={()=>setShowTerms(false)}>
+    <div className="bg-white text-black rounded-xl p-5 max-w-md"><h2 className="font-bold">Terms of Service</h2><p className="text-sm mt-2">1. Must be 18+. 2. No nudity, harassment, scam. 3. Fake profiles will be banned. 4. VIP payment for Chat, Calls, Groups, Games. 5. Founder can remove rule-breaking content.</p><button onClick={()=>setShowTerms(false)} className="mt-4 bg-blue-600 text-white px-4 py-2 rounded">Close</button></div>
+  </div>
+)}
     </div>
   );
 }
