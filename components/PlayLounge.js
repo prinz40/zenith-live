@@ -175,7 +175,6 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
               <div className="grid grid-cols-3 gap-2">{currentQ.options.map((opt) => (<button key={opt} onClick={() => handleSoloAnswer(opt)} className="bg-[#06060c] border border-slate-700 hover:border-amber-500 hover:scale-105 transition py-2.5 rounded-xl text-xs font-bold">{opt}</button>))}</div>
             </div>
           )}
-  const handleSoloAnswer = async (opt) => { const cur = SOLO_TRIVIA[currentIdx]; if (opt === cur.ans) { setSoloScore(s=>s+1); setSoloPoints(p=>p+10); setPlayMessage(`Correct! +10 Points! 🎉`); } else { setPlayMessage(`Wrong! Correct was ${cur.ans}. Try next!`); } let remaining = SOLO_TRIVIA.map((_, i) => i).filter((i) => !askedIndices.includes(i)); if (remaining.length === 0) { remaining = SOLO_TRIVIA.map((_, i) => i).filter((i) => i !== currentIdx); setAskedIndices([]); } const nextIdx = remaining[Math.floor(Math.random() * remaining.length)]; setAskedIndices((prev) => [...prev, nextIdx]); setCurrentIdx(nextIdx); };
           {(gameTab==='all'||gameTab==='quick') && (
             <>
               {/* VISUAL DICE DUEL */}
