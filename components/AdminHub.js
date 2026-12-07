@@ -12,15 +12,38 @@ export default function AdminHub({ currentUser, users, refreshUsers }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [grantAmount, setGrantAmount] = useState(100);
   const [busy, setBusy] = useState(false);
+  const [verifyQueue, setVerifyQueue] = useState([]);
 
   useEffect(() => {
-    if (currentUser?.email === FOUNDER_EMAIL) fetchAllTxs();
+    if (currentUser?.email === FOUNDER_EMAIL) { fetchAllTxs(); fetchVerifyQueue(); }
   }, [currentUser]);
 
   const fetchAllTxs = async () => {
     const { data, error } = await supabase.from('transactions').select('*').order('created_at', { ascending: false }).limit(40);
     if (error) console.log('[ZENITH Admin] fetch tx failed - Check RLS for transactions:', error.message);
     if (data) setAllTxs(data);
+  };
+
+  const fetchVerifyQueue = async () => {
+    const { data } = await supabase.from('selfie_verifications').select('*').order('created_at', { ascending: false }).limit(50);
+    if (data) setVerifyQueue(data);
+  };
+
+  const approveFace = async (v) => {
+    if (!confirm(`APPROVE ${v.full_name}?\nAge: ${v.age}\nCheck face matches profile photo.`)) return;
+    await supabase.from('selfie_verifications').update({ status: 'approved' }).eq('id', v.id);
+    await supabase.from('profiles').update({ is_verified: true }).eq('id', v.user_id);
+    await supabase.from('notifications').insert({ user_id: v.user_id, title: '✅ You are Verified!', message: 'Your face verification was approved. You now have a Verified badge.' });
+    setAdminMessage(`✅ ${v.full_name} APPROVED`);
+    fetchVerifyQueue(); refreshUsers?.();
+  };
+
+  const rejectFace = async (v) => {
+    if (!confirm(`REJECT ${v.full_name}? They will need to re-submit a clearer selfie.`)) return;
+    await supabase.from('selfie_verifications').update({ status: 'rejected' }).eq('id', v.id);
+    await supabase.from('notifications').insert({ user_id: v.user_id, title: 'Face Verification Rejected', message: 'Your selfie was unclear or did not match. Please submit a clearer face photo.' });
+    setAdminMessage(`Rejected ${v.full_name}`);
+    fetchVerifyQueue();
   };
 
   if (currentUser?.email !== FOUNDER_EMAIL) {
@@ -32,14 +55,12 @@ export default function AdminHub({ currentUser, users, refreshUsers }) {
     if (!confirm(`Approve this transaction?\n\n${tx.type} • ${tx.note}\nAmount: ${tx.amount_coins}c • ${tx.amount_fiat}\n\nFor CASH-OUT: This will DEDUCT 500c from user after you confirm.\nFor CRYPTO: This will CREDIT coins + VIP after you confirm.\n\nContinue?`)) return;
     setBusy(true);
     try {
-      // Cash-out: deduct coins from user profile (Founder approved, now deduct)
       if (tx.type === 'cashout_request') {
         const { data: profile } = await supabase.from('profiles').select('coins').eq('id', tx.user_id).single();
         if ((profile?.coins || 0) < 500) throw new Error('User no longer has 500c. They spent it. Reject instead and ask them to re-request.');
         const { error: deductError } = await supabase.from('profiles').update({ coins: (profile.coins || 0) - 500 }).eq('id', tx.user_id);
         if (deductError) throw deductError;
       }
-      // Crypto / Paystack pending: credit coins + VIP if not already credited
       if (tx.type === 'crypto_pending' || tx.type === 'topup_pending') {
         const { data: profile } = await supabase.from('profiles').select('coins').eq('id', tx.user_id).single();
         const coinsToAdd = Math.abs(tx.amount_coins || 0) || 100;
@@ -108,8 +129,8 @@ export default function AdminHub({ currentUser, users, refreshUsers }) {
       <div className="flex gap-2 bg-[#10101e] p-1 rounded-2xl border border-amber-500/20">
         <button onClick={() => setSubTab('payouts')} className={`flex-1 py-2 rounded-xl text-xs font-extrabold ${subTab === 'payouts' ? 'zenith-gold' : 'text-slate-400'}`}>Cash-Outs & Crypto</button>
         <button onClick={() => setSubTab('users')} className={`flex-1 py-2 rounded-xl text-xs font-extrabold ${subTab === 'users' ? 'zenith-gold' : 'text-slate-400'}`}>Manage Users</button>
+        <button onClick={() => setSubTab('verify')} className={`flex-1 py-2 rounded-xl text-xs font-extrabold ${subTab === 'verify' ? 'zenith-gold' : 'text-slate-400'}`}>Face Verify {verifyQueue.filter(v=>v.status==='pending').length > 0 && `(${verifyQueue.filter(v=>v.status==='pending').length})`}</button>
       </div>
-
       {subTab === 'payouts' && (
         <div className="space-y-2.5">
           {allTxs.length === 0 && <p className="text-center text-xs text-slate-500 py-6">No transactions yet. Top-ups, gifts, and cash-outs will appear here.</p>}
@@ -159,6 +180,32 @@ export default function AdminHub({ currentUser, users, refreshUsers }) {
           ))}
         </div>
       )}
+
+      {subTab === 'verify' && (
+        <div className="space-y-2.5">
+          <p className="text-[11px] text-slate-400">Only YOU see this. Users only see Approved / Rejected, never who approved.</p>
+          {verifyQueue.length === 0 && <p className="text-center text-xs text-slate-500 py-6">No face verifications yet.</p>}
+          {verifyQueue.map((v) => (
+            <div key={v.id} className="zenith-card p-3 rounded-2xl space-y-2">
+              <div className="flex gap-3">
+                <img src={v.selfie_url} className="w-20 h-20 object-cover rounded-xl border border-amber-500/30" />
+                <div className="flex-1">
+                  <p className="text-xs font-bold">{v.full_name} • Age {v.age}</p>
+                  <p className="text-[10px] text-slate-400">Status: {v.status} • {new Date(v.created_at).toLocaleString()}</p>
+                  <p className="text-[10px] text-slate-500">User ID: {v.user_id?.slice(0,8)}...</p>
+                </div>
+              </div>
+              {v.status === 'pending' && (
+                <div className="flex gap-2">
+                  <button onClick={() => approveFace(v)} className="flex-1 bg-emerald-600 py-2 rounded-xl text-xs font-extrabold">✅ Approve + Verify</button>
+                  <button onClick={() => rejectFace(v)} className="flex-1 bg-rose-700 py-2 rounded-xl text-xs font-extrabold">❌ Reject</button>
+                </div>
+              )}
+              {v.status !== 'pending' && <p className="text-[11px] text-center font-bold text-slate-400">Already {v.status}</p>}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
-    }
+        }
