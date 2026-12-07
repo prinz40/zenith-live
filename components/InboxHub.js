@@ -1,18 +1,21 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
-import { MessageCircle, Send, Mic, Square, ArrowLeft, Lock, Crown, ShieldCheck, Loader2 } from 'lucide-react';
+import { MessageCircle, Send, Mic, Square, ArrowLeft, Crown, ShieldCheck, Loader2, Image as ImageIcon, X } from 'lucide-react';
 
 export default function InboxHub({ currentUser, myProfile, users, selectedChatUser, setSelectedChatUser, requireVip }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
   const [recording, setRecording] = useState(false);
   const [sending, setSending] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [inboxMessage, setInboxMessage] = useState('');
   const [isBlocked, setIsBlocked] = useState(false);
+  const [previewImage, setPreviewImage] = useState(null);
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
   const scrollRef = useRef(null);
+  const imageInputRef = useRef(null);
 
   // Auto-scroll to latest message
   useEffect(() => {
@@ -23,9 +26,10 @@ export default function InboxHub({ currentUser, myProfile, users, selectedChatUs
     if (!currentUser || !selectedChatUser) return;
     setMessages([]);
     setInboxMessage('');
+    setPreviewImage(null);
     fetchMessages();
 
-    // FIX: Unique channel per conversation - prevents duplicates / wrong person messages
+    // Unique channel per conversation - prevents duplicates / wrong person messages
     const channelName = `zenith-chat-${[currentUser.id, selectedChatUser.id].sort().join('-')}`;
     const channel = supabase
       .channel(channelName)
@@ -60,13 +64,11 @@ export default function InboxHub({ currentUser, myProfile, users, selectedChatUs
     if (data) setMessages(data);
   };
 
+  // FREE TIER: Text Chat is FREE for everyone. No VIP check.
   const sendText = async (e) => {
     e.preventDefault();
     if (!text.trim() || !currentUser || !selectedChatUser || sending) return;
-    if (!myProfile?.is_vip && currentUser.id !== selectedChatUser.id) {
-      // VIP gate - keep consistent with app/page.js
-      // Allow first message free? No - VIP required for Inbox, as designed
-    }
+    // VIP REMOVED - Chat is FREE
     const msg = text.trim();
     setText('');
     setSending(true);
@@ -79,7 +81,6 @@ export default function InboxHub({ currentUser, myProfile, users, selectedChatUs
         content: msg
       });
       if (error) throw new Error('Message could not be sent. Check RLS for messages: ' + error.message);
-      // Optimistic: Realtime will add it, but if Realtime is slow, fetch will show it. Don't duplicate.
     } catch (err) {
       setInboxMessage(err.message);
       setText(msg);
@@ -88,7 +89,35 @@ export default function InboxHub({ currentUser, myProfile, users, selectedChatUs
     }
   };
 
-  const toggleRecordVoice = async () => {
+  // FREE TIER: Send Pictures is FREE for everyone. No VIP check.
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !currentUser || !selectedChatUser) return;
+    setUploadingImage(true);
+    try {
+      const ext = file.name.split('.').pop();
+      const path = `chat-images/${currentUser.id}_${Date.now()}.${ext}`;
+      const { error: upErr } = await supabase.storage.from('zenith-media').upload(path, file);
+      if (upErr) throw new Error('Image upload failed: ' + upErr.message);
+      const { data } = supabase.storage.from('zenith-media').getPublicUrl(path);
+      const senderName = myProfile?.full_name || currentUser.user_metadata?.full_name || 'Zenith Member';
+      const { error } = await supabase.from('messages').insert({
+        sender_id: currentUser.id,
+        receiver_id: selectedChatUser.id,
+        sender_name: senderName,
+        content: '📷 Photo',
+        image_url: data.publicUrl
+      });
+      if (error) throw new Error('Photo could not be sent: ' + error.message);
+      setInboxMessage('Photo sent! 📷 FREE');
+    } catch (err) {
+      setInboxMessage(err.message);
+    } finally {
+      setUploadingImage(false);
+      if (e.target) e.target.value = '';
+    }
+  };
+    const toggleRecordVoice = async () => {
     if (!recording) {
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('Voice recording not supported on this browser. Please use Chrome.');
@@ -147,28 +176,30 @@ export default function InboxHub({ currentUser, myProfile, users, selectedChatUs
     return (
       <div className="space-y-3">
         <h2 className="font-bold text-base flex items-center gap-2 text-amber-400"><MessageCircle className="w-5 h-5" /> Direct Messages & Voice Notes</h2>
-        <p className="text-[11px] text-slate-400">Private 1-to-1 chat. VIP required to message. Clean, moderated community — no explicit content allowed.</p>
+        <p className="text-[11px] text-slate-400">Private 1-to-1 chat. <span className="text-emerald-400 font-bold">FREE for everyone — Chat + Pictures FREE.</span> Voice & Video Calls are VIP. Clean, moderated community — no explicit content allowed.</p>
         {otherUsers.length === 0 && <div className="zenith-card p-4 rounded-2xl text-center text-xs text-slate-400">No members yet. Be the first to sign up and invite friends to Zenith Live!</div>}
         {otherUsers.map((u) => (
-          <div key={u.id} onClick={() => requireVip(() => setSelectedChatUser(u))} className="zenith-card p-3.5 rounded-2xl flex items-center justify-between cursor-pointer">
-            <div>
-              <p className="font-bold text-sm flex items-center gap-1">{u.full_name} {u.is_vip && <Crown className="w-3.5 h-3.5 text-amber-400" />} {u.is_verified && <ShieldCheck className="w-3.5 h-3.5 text-sky-400" />}</p>
-              <p className="text-xs text-slate-400">{u.country} • Tap to message • {u.age} yrs</p>
+          <div key={u.id} onClick={() => setSelectedChatUser(u)} className="zenith-card p-3.5 rounded-2xl flex items-center justify-between cursor-pointer">
+            <div className="flex items-center gap-3">
+              {u.avatar_url ? <img src={u.avatar_url} alt={u.full_name} className="w-10 h-10 rounded-full object-cover border border-amber-500/30" /> : <div className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center font-black text-amber-400">{(u.full_name || 'Z')[0]}</div>}
+              <div>
+                <p className="font-bold text-sm flex items-center gap-1">{u.full_name} {u.is_vip && <Crown className="w-3.5 h-3.5 text-amber-400" />} {u.is_verified && <ShieldCheck className="w-3.5 h-3.5 text-sky-400" />}</p>
+                <p className="text-xs text-slate-400">{u.country} • Tap to message FREE • {u.age} yrs</p>
+              </div>
             </div>
-            {!myProfile?.is_vip ? <Lock className="w-4 h-4 text-amber-400" /> : <Send className="w-4 h-4 text-fuchsia-400" />}
+            <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-1 rounded-full font-bold">FREE CHAT</span>
           </div>
         ))}
       </div>
     );
-  }
-
+          }
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2 border-b border-amber-500/20 pb-2">
         <button onClick={() => setSelectedChatUser(null)} className="p-1.5 rounded-xl bg-slate-900"><ArrowLeft className="w-4 h-4" /></button>
         <div className="flex-1">
           <h3 className="font-bold text-sm flex items-center gap-1">{selectedChatUser.full_name} {selectedChatUser.is_verified && <ShieldCheck className="w-3.5 h-3.5 text-sky-400" />}</h3>
-          <p className="text-[10px] text-emerald-400">● {selectedChatUser.country} • {selectedChatUser.age} yrs</p>
+          <p className="text-[10px] text-emerald-400">● {selectedChatUser.country} • {selectedChatUser.age} yrs • FREE CHAT</p>
         </div>
         <button onClick={() => isBlocked ? setIsBlocked(false) : handleBlock()} className="text-[10px] bg-rose-600/20 text-rose-300 border border-rose-500/30 px-2 py-1 rounded-lg font-bold">
           {isBlocked ? 'Unblock' : 'Block'}
@@ -178,13 +209,14 @@ export default function InboxHub({ currentUser, myProfile, users, selectedChatUs
       {inboxMessage && <div className="bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-3 rounded-xl">{inboxMessage}</div>}
 
       <div ref={scrollRef} className="h-72 overflow-y-auto space-y-2 p-2 bg-[#0a0a14] rounded-2xl border border-slate-800">
-        {messages.length === 0 && <p className="text-center text-xs text-slate-500 py-10">Say hello or send a voice note!<br/>Be kind. No explicit content. Respect each other.</p>}
+        {messages.length === 0 && <p className="text-center text-xs text-slate-500 py-10">Say hello, send a picture or voice note!<br/>FREE Chat. Be kind. No explicit content. Respect each other.</p>}
         {messages.map((m) => {
           const mine = m.sender_id === currentUser.id;
           return (
             <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[78%] rounded-2xl px-3 py-2 text-xs ${mine ? 'zenith-gold font-semibold' : 'bg-slate-800 text-white'}`}>
                 <p className="text-[9px] opacity-70 mb-0.5">{mine ? 'You' : m.sender_name}</p>
+                {m.image_url && <img src={m.image_url} alt="Chat photo" onClick={() => setPreviewImage(m.image_url)} className="rounded-xl w-full max-w-[200px] cursor-pointer mb-1" />}
                 {m.content && <p>{m.content}</p>}
                 {m.audio_url && <audio src={m.audio_url} controls className="h-8 w-44 mt-1" />}
                 <p className="text-[8px] opacity-60 mt-1">{new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
@@ -194,16 +226,26 @@ export default function InboxHub({ currentUser, myProfile, users, selectedChatUs
         })}
       </div>
 
+      {previewImage && (
+        <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4" onClick={() => setPreviewImage(null)}>
+          <div className="relative max-w-md w-full"><button className="absolute -top-2 -right-2 bg-white text-black rounded-full p-1"><X className="w-4 h-4" /></button><img src={previewImage} alt="Full photo" className="w-full rounded-2xl" /></div>
+        </div>
+      )}
+
       <form onSubmit={sendText} className="flex gap-2">
         <button type="button" onClick={toggleRecordVoice} disabled={isBlocked} className={`p-2.5 rounded-xl ${recording ? 'bg-rose-600 animate-pulse' : 'bg-slate-800 text-amber-400'} disabled:opacity-40`}>
           {recording ? <Square className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
         </button>
-        <input value={text} onChange={(e) => setText(e.target.value)} disabled={isBlocked} placeholder={isBlocked ? 'User blocked' : 'Type a message...'} className="flex-1 bg-[#10101e] border border-slate-700 rounded-xl px-3 text-xs disabled:opacity-40" />
+        <button type="button" onClick={() => imageInputRef.current?.click()} disabled={isBlocked || uploadingImage} className="p-2.5 rounded-xl bg-slate-800 text-emerald-400 disabled:opacity-40" title="Send Picture - FREE">
+          {uploadingImage ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImageIcon className="w-4 h-4" />}
+        </button>
+        <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+        <input value={text} onChange={(e) => setText(e.target.value)} disabled={isBlocked} placeholder={isBlocked ? 'User blocked' : 'Type a message... FREE'} className="flex-1 bg-[#10101e] border border-slate-700 rounded-xl px-3 text-xs disabled:opacity-40" />
         <button type="submit" disabled={sending || isBlocked} className="zenith-gold px-4 rounded-xl text-xs font-extrabold flex items-center gap-1 disabled:opacity-40">
           {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
         </button>
       </form>
-      <p className="text-[10px] text-slate-500 text-center">Private chat also works during games. Tap a player in Play Lounge → Chat Privately.</p>
+      <p className="text-[10px] text-slate-500 text-center">FREE: Chat + Pictures + Voice Notes. VIP only for Voice / Video Calls. Tap a player in Play Lounge → Chat Privately.</p>
     </div>
   );
-  }
+    }
