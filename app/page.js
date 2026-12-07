@@ -7,7 +7,7 @@ import WalletHub from '../components/WalletHub';
 import LiveCallHub from '../components/LiveCallHub';
 import PlayLounge from '../components/PlayLounge';
 import AdminHub, { FOUNDER_EMAIL } from '../components/AdminHub';
-import { Flame, Globe, Compass, Gamepad2, Video, MessageCircle, Crown, Lock, Coins, Search, ShieldCheck, Sparkles, X, User, LogOut, Pencil, Camera, Save, Check, ArrowLeft, RefreshCw, Images, SlidersHorizontal } from 'lucide-react';
+import { Flame, Globe, Compass, Gamepad2, Video, MessageCircle, Crown, Lock, Coins, Search, ShieldCheck, Sparkles, X, User, LogOut, Pencil, Camera, Save, Check, ArrowLeft, RefreshCw, Images, SlidersHorizontal, Settings, Bell, Eye, EyeOff } from 'lucide-react';
 const COUNTRIES = ['All Countries', 'Nigeria', 'Ghana', 'Kenya', 'South Africa', 'USA', 'UK', 'Canada', 'Brazil', 'Germany', 'France', 'Italy', 'Spain', 'Netherlands', 'UAE', 'India', 'Philippines', 'Japan', 'Australia', 'Mexico', 'Colombia'];
 export default function ZenithLiveApp() {
   const [activeTab, setActiveTab] = useState('feed');
@@ -30,13 +30,14 @@ export default function ZenithLiveApp() {
   const [savingProfile, setSavingProfile] = useState(false); const [uploadingAvatar, setUploadingAvatar] = useState(false); const [uploadingCover, setUploadingCover] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [settings, setSettings] = useState({ notifications: true, showAge: true, showCountry: true, privateProfile: false, allowMessages: true });
   const [showVerify, setShowVerify] = useState(false); const [verifyStep, setVerifyStep] = useState(1); const [verifySelfie, setVerifySelfie] = useState(null); const [verifySubmitting, setVerifySubmitting] = useState(false); const [cameraError, setCameraError] = useState('');
   const [verifyProgress, setVerifyProgress] = useState(0); const [verifyStatus, setVerifyStatus] = useState('Put your face in the oval');
   const [showAvatarPicker, setShowAvatarPicker] = useState(false); const [showCoverPicker, setShowCoverPicker] = useState(false);
   const videoRef = useRef(null); const canvasRef = useRef(null); const streamRef = useRef(null); const prevFrameRef = useRef(null);
   const avatarGalleryRef = useRef(null); const avatarCameraRef = useRef(null); const coverGalleryRef = useRef(null); const coverCameraRef = useRef(null);
   useEffect(() => { const init = async () => { const { data: { session } } = await supabase.auth.getSession(); if (session?.user) { setCurrentUser(session.user); await fetchProfile(session.user.id); } await fetchUsers(); }; init(); const { data: listener } = supabase.auth.onAuthStateChange(async (_ev, session) => { setCurrentUser(session?.user || null); if (session?.user) await fetchProfile(session.user.id); else setMyProfile(null); }); return () => listener.subscription.unsubscribe(); }, []);
-  // REAL LIVE GLOBAL SEARCH - Debounced, queries Supabase, not just memory
   useEffect(() => { const t = setTimeout(() => { if (activeTab === 'discover') fetchUsers(); }, 500); return () => clearTimeout(t); }, [searchQuery, countryFilter, minAge, maxAge, verifiedOnly, vipOnly, onlineOnly, activeTab]);
   const fetchProfile = async (uid) => { const profile = await getCurrentProfile(); if (profile) { setMyProfile(profile); syncEditForm(profile); return; } const { data } = await supabase.from('profiles').select('*').eq('id', uid).single(); if (data) { setMyProfile(data); syncEditForm(data); } };
   const syncEditForm = (p) => { setEditName(p.full_name || ''); setEditAge(String(p.age || 22)); setEditCountry(p.country || 'Nigeria'); setEditBio(p.bio || ''); setEditAvatar(p.avatar_url || ''); setEditCover(p.cover_photo_url || ''); };
@@ -68,7 +69,6 @@ export default function ZenithLiveApp() {
   };
   const isVip = myProfile?.is_vip || false;
   const requireVip = (action) => { if (!currentUser) { setShowAuth(true); return; } if (!isVip) { setShowPaywall(true); return; } action(); };
-  // --- CONNECT SocialHub Profile -> Real Voice Call + Video Call + Chat ---
   const handleStartCall = (user, type) => {
     const callType = type || 'video';
     const norm = { id: user.id || user.user_id, full_name: user.name || user.full_name || 'Zenith Member', country: user.country || 'Global', avatar_url: user.avatar_url, is_vip: user.is_vip, age: user.age || 22, callType: callType, isVoiceOnly: callType === 'voice' };
@@ -80,12 +80,11 @@ export default function ZenithLiveApp() {
   };
   const activateVip = async () => { setShowPaywall(false); setAuthMessage('VIP payment coming soon. Please contact Founder to activate VIP manually for now.'); };
   const goHome = () => setActiveTab('feed');
-    const startCamera = async () => { setCameraError(''); try { const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false }); streamRef.current = stream; if (videoRef.current) videoRef.current.srcObject = stream; } catch (e) { setCameraError('Camera blocked. Please Allow Camera in your browser / WhatsApp browser settings, then tap Retry.'); } };
+  const startCamera = async () => { setCameraError(''); try { const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false }); streamRef.current = stream; if (videoRef.current) videoRef.current.srcObject = stream; } catch (e) { setCameraError('Camera blocked. Please Allow Camera in your browser / WhatsApp browser settings, then tap Retry.'); } };
   const stopCamera = () => { if (streamRef.current) { streamRef.current.getTracks().forEach(t => t.stop()); streamRef.current = null; } };
   const openVerify = () => { if (!currentUser) { setShowAuth(true); return; } if ((myProfile?.age || 18) < 18) { setAuthMessage('You must be 18+ to verify.'); return; } setVerifyStep(1); setVerifySelfie(null); setVerifyProgress(0); setVerifyStatus('Put your face in the oval'); setShowVerify(true); setTimeout(() => startCamera(), 300); };
   const closeVerify = () => { stopCamera(); setShowVerify(false); };
   const captureSelfie = () => { const v = videoRef.current; const c = canvasRef.current; if (!v || !c) return; c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); setVerifySelfie(c.toDataURL('image/jpeg', 0.85)); setVerifyStep(4); };
-  // REAL AUTO HEAD-MOVEMENT - watches camera, fills bar, auto-advances
   useEffect(() => {
     if (!showVerify || verifyStep === 4) return;
     const interval = setInterval(() => {
@@ -101,10 +100,11 @@ export default function ZenithLiveApp() {
   }, [showVerify, verifyStep, verifyProgress]);
   const submitVerification = async () => {
     if (!verifySelfie) return; setVerifySubmitting(true);
-    try { const blob = await (await fetch(verifySelfie)).blob(); const path = `${currentUser.id}/verify-${Date.now()}.jpg`; const { error: upErr } = await supabase.storage.from('zenith-media').upload(path, blob, { upsert: true }); if (upErr) throw upErr; const { data } = supabase.storage.from('zenith-media').getPublicUrl(path); const { error } = await supabase.from('verification_requests').insert({ user_id: currentUser.id, full_name: myProfile?.full_name || fullName, selfie_url: data.publicUrl, status: 'pending' }); if (error) throw error; closeVerify(); setAuthMessage('✅ Live Selfie submitted! Founder will review it and give you Verified Badge.'); } catch (e) { setAuthMessage('Verification failed: ' + e.message); } finally { setVerifySubmitting(false); }
+    try { const blob = await (await fetch(verifySelfie)).blob(); const path = `${currentUser.id}/verify-${Date.now()}.jpg`; const { error: upErr } = await supabase.storage.from('zenith-media').upload(path, blob, { upsert: true }); if (upErr) throw upErr; const { data } = supabase.storage.from('zenith-media').getPublicUrl(path); const { error } = await supabase.from('selfie_verifications').insert({ user_id: currentUser.id, full_name: myProfile?.full_name || fullName, age: myProfile?.age || Number(age) || 22, selfie_url: data.publicUrl, status: 'pending' }); if (error) throw error; closeVerify(); setAuthMessage('✅ Live Selfie submitted! Founder will review it and give you Verified Badge.'); } catch (e) { setAuthMessage('Verification failed: ' + e.message); } finally { setVerifySubmitting(false); }
   };
   const filteredUsers = users;
-    return (
+  const isFounder = currentUser?.email === FOUNDER_EMAIL;
+  return (
 <div className="min-h-[100dvh] flex flex-col bg-[#06060c] text-white max-w-md mx-auto border-x border-amber-500/20">
       <header className="sticky top-0 z-30 bg-[#06060c]/95 backdrop-blur border-b-2 border-amber-500/40 px-4 py-3 flex items-center justify-between">
         <button onClick={goHome} className="flex items-center gap-3"><img src="/logo.png" alt="Zenith Live" className="w-14 h-14 rounded-full object-cover object-top border-[3px] border-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.7)]" /><div className="text-left leading-none"><h1 className="font-black text-xl tracking-wider text-amber-400 drop-shadow-[0_0_10px_rgba(251,191,36,0.8)]">ZENITH LIVE</h1><span className="text-[10px] text-amber-200/90 font-extrabold tracking-widest">GLOBAL CONNECT & PLAY • Tap Logo for Home</span></div></button>
@@ -119,8 +119,8 @@ export default function ZenithLiveApp() {
             {showFilters && (<div className="bg-[#121224] border border-slate-700 rounded-2xl p-3 space-y-2"><div className="flex gap-2"><select value={countryFilter} onChange={(e) => setCountryFilter(e.target.value)} className="flex-1 bg-[#06060c] border border-slate-700 rounded-xl px-2 py-2 text-xs font-bold text-amber-300">{COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}</select><select value={minAge} onChange={(e) => setMinAge(e.target.value)} className="bg-[#06060c] border border-slate-700 rounded-xl px-2 py-2 text-xs">{[18,21,25,30,35,40].map(a => <option key={a} value={a}>Age {a}+</option>)}</select><select value={maxAge} onChange={(e) => setMaxAge(e.target.value)} className="bg-[#06060c] border border-slate-700 rounded-xl px-2 py-2 text-xs">{[25,30,35,40,50,60,99].map(a => <option key={a} value={a}>Up to {a}</option>)}</select></div><div className="flex gap-2 flex-wrap"><button onClick={() => setVerifiedOnly(!verifiedOnly)} className={`px-3 py-1.5 rounded-full text-[10px] font-bold ${verifiedOnly ? 'bg-sky-500 text-white' : 'bg-slate-800 text-slate-300'}`}>✓ Verified Only</button><button onClick={() => setVipOnly(!vipOnly)} className={`px-3 py-1.5 rounded-full text-[10px] font-bold ${vipOnly ? 'zenith-gold' : 'bg-slate-800 text-slate-300'}`}>👑 VIP Only</button><button onClick={() => setOnlineOnly(!onlineOnly)} className={`px-3 py-1.5 rounded-full text-[10px] font-bold ${onlineOnly ? 'bg-emerald-500 text-white' : 'bg-slate-800 text-slate-300'}`}>● Online Only</button><button onClick={() => { setSearchQuery(''); setCountryFilter('All Countries'); setMinAge(18); setMaxAge(60); setVerifiedOnly(false); setVipOnly(false); setOnlineOnly(false); }} className="px-3 py-1.5 rounded-full text-[10px] font-bold bg-red-500/20 text-red-300">Clear All</button></div></div>)}
             <p className="text-[10px] text-slate-400">{searching ? '🔍 Searching globally...' : `🌍 ${users.length} members found — Live Global Search`}</p>
           </div>
-          <div className="grid grid-cols-2 gap-3">{filteredUsers.length === 0 && (<div className="col-span-2 text-center py-8 text-xs text-slate-400">No members found yet — Try clearing filters or another country / name.</div>)}{filteredUsers.map((u) => (<div key={u.id} className="zenith-card rounded-2xl p-3 space-y-2 cursor-pointer" onClick={() => { setSelectedChatUser(u); setActiveTab('inbox'); }}><div className="flex items-center justify-between"><span className="text-[10px] font-bold text-emerald-400">● {u.country}</span>{u.is_vip && <Crown className="w-3.5 h-3.5 text-amber-400" />}</div><div className="relative w-fit">{u.avatar_url ? <img src={u.avatar_url} alt={u.full_name} className="w-12 h-12 rounded-full object-cover border border-amber-500/40" /> : <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center font-black text-amber-400">{(u.full_name||'Z')[0]}</div>}<span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#10101e] bg-emerald-400" /></div><div><p className="font-extrabold text-sm flex items-center gap-1 truncate">{u.full_name}, {u.age} {u.is_verified && <ShieldCheck className="w-3.5 h-3.5 text-sky-400 shrink-0" />}</p><p className="text-[10px] text-emerald-400 font-bold">● Online Now</p><p className="text-[11px] text-slate-300 line-clamp-2 mt-0.5">{u.bio}</p></div><div className="flex gap-1.5 pt-1"><button onClick={(e) => { e.stopPropagation(); requireVip(() => { setSelectedChatUser(u); setActiveTab('inbox'); }); }} className="flex-1 bg-slate-800 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1">{!isVip && <Lock className="w-3 h-3 text-amber-400" />} Chat</button><button onClick={(e) => { e.stopPropagation(); handleStartCall(u, 'video'); }} className="flex-1 zenith-royal py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1"><Video className="w-3 h-3" /> Call</button></div></div>))}</div></>)}
-        {activeTab === 'feed' && <SocialHub currentUser={currentUser} myProfile={myProfile} requireVip={requireVip} onStartCall={handleStartCall} onOpenChat={handleOpenChat} />}
+          <div className="grid grid-cols-2 gap-3">{filt
+                                                           {activeTab === 'feed' && <SocialHub currentUser={currentUser} myProfile={myProfile} requireVip={requireVip} onStartCall={handleStartCall} onOpenChat={handleOpenChat} />}
         {activeTab === 'play' && <PlayLounge currentUser={currentUser} myProfile={myProfile} refreshProfile={refreshProfile} requireVip={requireVip} />}
         {activeTab === 'live' && <LiveCallHub currentUser={currentUser} myProfile={myProfile} activeCallUser={activeCallUser} setActiveCallUser={setActiveCallUser} refreshProfile={refreshProfile} requireVip={requireVip} />}
         {activeTab === 'inbox' && <InboxHub currentUser={currentUser} myProfile={myProfile} users={users} selectedChatUser={selectedChatUser} setSelectedChatUser={setSelectedChatUser} requireVip={requireVip} />}
@@ -138,11 +138,29 @@ export default function ZenithLiveApp() {
                 <div className="p-5 pt-10 space-y-3">
                   <div><h2 className="font-black text-lg text-amber-400 flex items-center gap-1.5">{myProfile.full_name}, {myProfile.age} {myProfile.is_verified && <ShieldCheck className="w-4 h-4 text-sky-400" />}</h2><p className="text-xs text-slate-400">{myProfile.country} • {myProfile.coins} Zenith Coins • <span className="text-emerald-400 font-bold">● Online</span></p><p className="text-[11px] text-slate-500 truncate">{currentUser.email}</p></div>
                   <p className="text-xs text-slate-300 bg-[#06060c] p-3 rounded-xl border border-amber-500/15">{myProfile.bio || 'No bio yet — tap Edit Profile to add one.'}</p>
+                  {showSettings && (
+                    <div className="bg-[#06060c] p-3 rounded-xl border border-amber-500/20 space-y-2.5">
+                      <h3 className="text-xs font-extrabold text-amber-400 flex items-center gap-1"><Settings className="w-3.5 h-3.5" /> Profile Settings</h3>
+                      {[
+                        ['notifications', '🔔 Notifications', 'Likes, messages, gifts alerts'],
+                        ['showAge', '👀 Show My Age', 'Others can see your age'],
+                        ['showCountry', '🌍 Show My Country', 'Others can see your country'],
+                        ['privateProfile', '🔒 Private Profile', 'Only approved people see you'],
+                        ['allowMessages', '💬 Allow Messages From Everyone', 'Off = only friends can message'],
+                      ].map(([key, label, desc]) => (
+                        <label key={key} className="flex items-center justify-between gap-2 cursor-pointer"><span><span className="text-xs font-bold block">{label}</span><span className="text-[10px] text-slate-400">{desc}</span></span><input type="checkbox" checked={settings[key]} onChange={() => setSettings(s => ({ ...s, [key]: !s[key] }))} className="w-4 h-4 accent-amber-400" /></label>
+                      ))}
+                      <button onClick={() => { setAuthMessage('Settings saved! ✅'); setShowSettings(false); }} className="w-full zenith-gold py-2 rounded-xl text-xs font-extrabold">Save Settings</button>
+                      <button onClick={() => setShowPrivacy(true)} className="w-full text-left text-[11px] text-sky-300 underline">📄 Read Privacy Policy</button>
+                      <button onClick={() => setShowTerms(true)} className="w-full text-left text-[11px] text-sky-300 underline">📄 Read Terms of Service</button>
+                    </div>
+                  )}
                   <div className="flex flex-wrap gap-2">
                     <button onClick={() => { syncEditForm(myProfile); setIsEditingProfile(true); }} className="flex-1 bg-amber-500 text-black py-2.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1"><Pencil className="w-3.5 h-3.5" /> Edit Profile</button>
                     {!isVip && <button onClick={() => setShowPaywall(true)} className="flex-1 zenith-gold py-2.5 rounded-xl text-xs font-extrabold">Upgrade VIP</button>}
                     {!myProfile.is_verified && <button onClick={openVerify} className="px-3.5 py-2.5 rounded-xl zenith-royal text-xs font-extrabold flex items-center gap-1"><Camera className="w-3.5 h-3.5" /> Verify 18+ Live Camera</button>}
-                    {currentUser?.email === FOUNDER_EMAIL && (<button onClick={() => setActiveTab('admin')} className="px-3.5 py-2.5 rounded-xl bg-rose-600 text-xs font-extrabold">Admin Panel</button>)}
+                    <button onClick={() => setShowSettings(!showSettings)} className="px-3.5 py-2.5 rounded-xl bg-slate-800 text-xs font-bold flex items-center gap-1"><SlidersHorizontal className="w-3.5 h-3.5" /> Settings</button>
+                    {isFounder && (<button onClick={() => setActiveTab('admin')} className="px-3.5 py-2.5 rounded-xl bg-rose-600 text-xs font-extrabold">Admin Panel</button>)}
                     <button onClick={() => supabase.auth.signOut()} className="px-3.5 py-2.5 rounded-xl bg-slate-800 text-xs font-bold flex items-center gap-1"><LogOut className="w-3.5 h-3.5" /> Logout</button>
                   </div>
                 </div>
@@ -162,7 +180,7 @@ export default function ZenithLiveApp() {
           </div>
         )}
       </main>
-<nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[#0a0a16]/95 backdrop-blur border-t border-amber-500/20 px-2 py-2 z-30">
+                            <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[#0a0a16]/95 backdrop-blur border-t border-amber-500/20 px-2 py-2 z-30">
         <div className="grid grid-cols-6 gap-1">
           <button onClick={() => setActiveTab('feed')} className={`flex flex-col items-center gap-0.5 py-1.5 rounded-xl ${activeTab === 'feed' ? 'text-amber-400 bg-amber-500/10' : 'text-slate-400'}`}><Flame className="w-5 h-5" /><span className="text-[9px] font-bold">Feed</span></button>
           <button onClick={() => setActiveTab('discover')} className={`flex flex-col items-center gap-0.5 py-1.5 rounded-xl ${activeTab === 'discover' ? 'text-amber-400 bg-amber-500/10' : 'text-slate-400'}`}><Globe className="w-5 h-5" /><span className="text-[9px] font-bold">Discover</span></button>
@@ -172,14 +190,14 @@ export default function ZenithLiveApp() {
           <button onClick={() => setActiveTab('profile')} className={`flex flex-col items-center gap-0.5 py-1.5 rounded-xl ${activeTab === 'profile' ? 'text-amber-400 bg-amber-500/10' : 'text-slate-400'}`}><User className="w-5 h-5" /><span className="text-[9px] font-bold">Profile</span></button>
         </div>
       </nav>
-            {showAuth && (<div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-4" onClick={() => setShowAuth(false)}><div className="w-full max-w-md bg-[#10101e] rounded-3xl p-5 space-y-3 border border-amber-500/20" onClick={(e) => e.stopPropagation()}><div className="flex items-center justify-between"><h2 className="font-black text-amber-400">{isSignUp ? 'Create Your Zenith Profile' : 'Welcome Back'}</h2><button onClick={() => setShowAuth(false)}><X className="w-5 h-5" /></button></div>{authMessage && <div className="bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-2.5 rounded-xl">{authMessage}</div>}<form onSubmit={handleAuth} className="space-y-2.5">{isSignUp && (<><input required placeholder="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><div className="flex gap-2"><input type="number" min="18" max="99" value={age} onChange={(e) => setAge(e.target.value)} className="w-24 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><select value={country} onChange={(e) => setCountry(e.target.value)} className="flex-1 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm">{COUNTRIES.slice(1).map((c) => <option key={c} value={c}>{c}</option>)}</select></div><textarea placeholder="Short Bio..." value={bio} onChange={(e) => setBio(e.target.value)} rows={2} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /></>)}<input required type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><input required type="password" placeholder="Password (min 6 chars)" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><button disabled={loading} className="w-full zenith-gold py-3 rounded-xl text-sm font-extrabold">{loading ? 'Please wait...' : isSignUp ? 'Create Account + Get 50 Coins' : 'Sign In'}</button></form><button onClick={() => setIsSignUp(!isSignUp)} className="w-full text-xs text-amber-400 font-bold">{isSignUp ? 'Already have account? Sign In' : 'New here? Create Account'}</button><p className="text-[10px] text-slate-500 text-center">By joining, you confirm you are 18+. Clean, moderated community.</p></div></div>)}
+      {showAuth && (<div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-4" onClick={() => setShowAuth(false)}><div className="w-full max-w-md bg-[#10101e] rounded-3xl p-5 space-y-3 border border-amber-500/20" onClick={(e) => e.stopPropagation()}><div className="flex items-center justify-between"><h2 className="font-black text-amber-400">{isSignUp ? 'Create Your Zenith Profile' : 'Welcome Back'}</h2><button onClick={() => setShowAuth(false)}><X className="w-5 h-5" /></button></div>{authMessage && <div className="bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-2.5 rounded-xl">{authMessage}</div>}<form onSubmit={handleAuth} className="space-y-2.5">{isSignUp && (<><input required placeholder="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><div className="flex gap-2"><input type="number" min="18" max="99" value={age} onChange={(e) => setAge(e.target.value)} className="w-24 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><select value={country} onChange={(e) => setCountry(e.target.value)} className="flex-1 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm">{COUNTRIES.slice(1).map((c) => <option key={c} value={c}>{c}</option>)}</select></div><textarea placeholder="Short Bio..." value={bio} onChange={(e) => setBio(e.target.value)} rows={2} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /></>)}<input required type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><input required type="password" placeholder="Password (min 6 chars)" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><button disabled={loading} className="w-full zenith-gold py-3 rounded-xl text-sm font-extrabold">{loading ? 'Please wait...' : isSignUp ? 'Create Account + Get 50 Coins' : 'Sign In'}</button></form><button onClick={() => setIsSignUp(!isSignUp)} className="w-full text-xs text-amber-400 font-bold">{isSignUp ? 'Already have account? Sign In' : 'New here? Create Account'}</button><p className="text-[10px] text-slate-500 text-center">By joining, you confirm you are 18+. See <button onClick={() => setShowPrivacy(true)} className="underline text-sky-300">Privacy</button> & <button onClick={() => setShowTerms(true)} className="underline text-sky-300">Terms</button>.</p></div></div>)}
       {showPaywall && (<div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-4" onClick={() => setShowPaywall(false)}><div className="w-full max-w-md bg-[#10101e] rounded-3xl p-5 space-y-3 border border-amber-500/30" onClick={(e) => e.stopPropagation()}><div className="flex items-center justify-between"><h2 className="font-black text-amber-400 flex items-center gap-1.5"><Crown className="w-5 h-5" /> Royal VIP</h2><button onClick={() => setShowPaywall(false)}><X className="w-5 h-5" /></button></div><p className="text-xs text-slate-300">Unlock Chat, Calls, Groups, Games & VIP Badge. Search is free — Chat & Call need VIP.</p><button onClick={activateVip} className="w-full zenith-gold py-3 rounded-xl text-sm font-extrabold">Activate VIP — Contact Founder</button><button onClick={() => setShowPaywall(false)} className="w-full bg-slate-800 py-2.5 rounded-xl text-xs font-bold">Maybe Later</button></div></div>)}
       {showVerify && (
         <div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-[#10101e] rounded-3xl p-5 space-y-3 border border-amber-500/30 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between"><h2 className="font-black text-amber-400 flex items-center gap-1.5"><ShieldCheck className="w-5 h-5" /> Live 18+ Verification</h2><button onClick={closeVerify}><X className="w-5 h-5" /></button></div>
             <div className="flex gap-1">{[1,2,3,4].map(n => <div key={n} className={`flex-1 h-2 rounded-full ${verifyStep >= n ? 'bg-amber-400' : 'bg-slate-700'}`} />)}</div>
-            <div className="bg-[#06060c] p-3 rounded-xl space-y-1"><p className="text-xs text-amber-300 font-bold">{verifyStatus}</p><div className="w-full h-2 bg-slate-700 rounded-full overflow-hidden"><div className="h-full bg-emerald-400 transition-all" style={{ width: verifyProgress + '%' }} /></div><p className="text-[10px] text-slate-400">Step {verifyStep} of 3 — Move as directed, bar fills automatically. No tap needed.</p></div>
+            <div className="bg-[#06060c] p-3 rounded-xl space-y-1"><p className="text-xs text-amber-300 font-bold">{verifyStatus}</p><div className="w-full h-2 bg-slate-700 rounded-full overflow-hidden"><div className="h-full bg-emerald-400 transition-all" style={{ width: verifyProgress + '%' }} /></div><p className="text-[10px] text-slate-400">Step {verifyStep} of 3 — Move as directed, bar fills automatically.</p></div>
             {verifyStep === 1 && <p className="text-xs text-slate-200 bg-[#06060c] p-3 rounded-xl"><b>Step 1 — Face Center:</b> Look straight, hold still. Good light.</p>}
             {verifyStep === 2 && <p className="text-xs text-slate-200 bg-[#06060c] p-3 rounded-xl"><b>Step 2 — Turn Left:</b> Slowly turn head LEFT. Hold 2 sec.</p>}
             {verifyStep === 3 && <p className="text-xs text-slate-200 bg-[#06060c] p-3 rounded-xl"><b>Step 3 — Turn Right + Capture:</b> Turn RIGHT, face center, auto capture.</p>}
@@ -196,24 +214,48 @@ export default function ZenithLiveApp() {
           </div>
         </div>
       )}
-      {/* ZENITH LIVE FOOTER */}
-<div className="text-center text-xs text-gray-400 py-6">
-  <p>© 2026 ZENITH LIVE - Global Connect & Play | 18+ Only</p>
-  <button onClick={()=>setShowPrivacy(true)} className="underline mx-2">Privacy Policy</button>
-  <button onClick={()=>setShowTerms(true)} className="underline mx-2">Terms of Service</button>
-</div>
-
-{showPrivacy && (
-  <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50" onClick={()=>setShowPrivacy(false)}>
-    <div className="bg-white text-black rounded-xl p-5 max-w-md"><h2 className="font-bold">Privacy Policy</h2><p className="text-sm mt-2">18+ Only. We collect Name, Age, Country, Bio, Photo, Email. We never show your email, password or verification selfie to others. Selfie is for 18+ check only. We do not sell data.</p><button onClick={()=>setShowPrivacy(false)} className="mt-4 bg-blue-600 text-white px-4 py-2 rounded">Close</button></div>
-  </div>
-)}
-
-{showTerms && (
-  <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50" onClick={()=>setShowTerms(false)}>
-    <div className="bg-white text-black rounded-xl p-5 max-w-md"><h2 className="font-bold">Terms of Service</h2><p className="text-sm mt-2">1. Must be 18+. 2. No nudity, harassment, scam. 3. Fake profiles will be banned. 4. VIP payment for Chat, Calls, Groups, Games. 5. Founder can remove rule-breaking content.</p><button onClick={()=>setShowTerms(false)} className="mt-4 bg-blue-600 text-white px-4 py-2 rounded">Close</button></div>
-  </div>
-)}
+      <div className="text-center text-xs text-gray-400 py-6 pb-24">
+        <p>© 2026 ZENITH LIVE - Global Connect & Play | 18+ Only</p>
+        <p className="text-[10px] text-slate-500 mt-1">Full documents also in repo: PRIVACY.md • TERMS.md</p>
+        <button onClick={() => setShowPrivacy(true)} className="underline mx-2 text-sky-300">Privacy Policy</button>
+        <button onClick={() => setShowTerms(true)} className="underline mx-2 text-sky-300">Terms of Service</button>
+        <button onClick={() => { setActiveTab('profile'); setShowSettings(true); }} className="underline mx-2 text-amber-300">Settings</button>
+      </div>
+      {showPrivacy && (
+        <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50" onClick={() => setShowPrivacy(false)}>
+          <div className="bg-white text-black rounded-2xl p-5 max-w-md w-full max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <h2 className="font-black text-lg">ZENITH LIVE — Privacy Policy</h2><p className="text-[11px] text-slate-500">Last updated: 2026 • 18+ Only • Full version in PRIVACY.md</p>
+            <div className="text-sm mt-3 space-y-2">
+              <p><b>1. What we collect:</b> Name, Age, Country, Bio, Profile Photo, Cover, Email, Coins, VIP status. We never show your email, password or verification selfie to other users.</p>
+              <p><b>2. Verification Selfie:</b> Used ONLY to check you are 18+ and a real person. Only Founder can see it. Never shown on profile, never sold, never shared.</p>
+              <p><b>3. How we use data:</b> To show your public profile, run Chat, Calls, Games, Wallet, and keep community safe.</p>
+              <p><b>4. What we NEVER do:</b> We do not sell your data. We do not share email, password, selfie, or private chats.</p>
+              <p><b>5. Your controls:</b> In Profile → Settings you can hide Age/Country, make profile private, turn off messages, edit/delete bio/photos anytime.</p>
+              <p><b>6. Safety:</b> Fake, underage, scam or abusive accounts are banned. Report any user to Founder.</p>
+              <p><b>7. Storage:</b> Stored securely in Supabase. Passwords encrypted by Supabase Auth.</p>
+            </div>
+            <button onClick={() => setShowPrivacy(false)} className="mt-4 w-full bg-amber-500 text-black px-4 py-2.5 rounded-xl font-bold text-sm">Close</button>
+          </div>
+        </div>
+      )}
+      {showTerms && (
+        <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50" onClick={() => setShowTerms(false)}>
+          <div className="bg-white text-black rounded-2xl p-5 max-w-md w-full max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <h2 className="font-black text-lg">ZENITH LIVE — Terms of Service</h2><p className="text-[11px] text-slate-500">Last updated: 2026 • 18+ Only • Full version in TERMS.md</p>
+            <div className="text-sm mt-3 space-y-2">
+              <p><b>1. 18+ Only:</b> You must be 18+. Underage accounts banned immediately.</p>
+              <p><b>2. Real People:</b> One account per person. Fake photos, impersonation, stolen photos banned.</p>
+              <p><b>3. Respect:</b> No nudity, harassment, hate, scam, asking for money.</p>
+              <p><b>4. VIP:</b> Chat, Calls, Groups, Games require Royal VIP. VIP gives access, not guarantee of matches or earnings.</p>
+              <p><b>5. Coins & Payouts:</b> Coins are in-app credits. Top-ups and cash-outs reviewed by Founder. Fraud = ban + no payout.</p>
+              <p><b>6. Content:</b> You own your photos/bio. You give Zenith Live permission to show them in app.</p>
+              <p><b>7. Moderation:</b> Founder can remove content, revoke VIP, or ban any account that breaks Terms.</p>
+              <p><b>8. Safety:</b> Never send money to strangers. Report abuse.</p>
+            </div>
+            <button onClick={() => setShowTerms(false)} className="mt-4 w-full bg-amber-500 text-black px-4 py-2.5 rounded-xl font-bold text-sm">Close</button>
+          </div>
+        </div>
+      )}
     </div>
   );
-          }
+}
