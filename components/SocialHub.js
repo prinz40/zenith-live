@@ -1,15 +1,7 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
-import { Image as ImageIcon, Heart, Users, Plus, Send, Crown, MoreHorizontal, Bookmark, Flag, Trash2, X, Maximize2, Camera, FolderOpen, Video as VideoIcon, Images, Music, SlidersHorizontal, Type, Phone, Video, MessageCircle, Eye, Sparkles } from 'lucide-react';
-
-const MUSIC_TRACKS = [
-  { id: 'none', name: 'No Music', url: '' },
-  { id: 'love', name: '❤️ Love Vibe - Amapiano', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3' },
-  { id: 'party', name: '🔥 Party - Afrobeats', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3' },
-  { id: 'chill', name: '🌙 Chill - Soft', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3' },
-  { id: 'gospel', name: '🙏 Gospel - Uplift', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3' },
-];
+import { Image as ImageIcon, Heart, Users, Plus, Send, Crown, MoreHorizontal, Bookmark, Flag, Trash2, X, Maximize2, Camera, FolderOpen, Video as VideoIcon, Images, Music, SlidersHorizontal, Type, Phone, Video, MessageCircle, Eye, Sparkles, Search, Play, Pause } from 'lucide-react';
 
 const FILTERS = [
   { id: 'none', name: 'Original', css: 'none' },
@@ -43,7 +35,6 @@ export default function SocialHub({ currentUser, myProfile, requireVip, onOpenPr
   const [showMediaPicker, setShowMediaPicker] = useState(false);
   const galleryRef = useRef(null); const videoRef2 = useRef(null); const cameraRef = useRef(null);
 
-  // --- NEW: CLICKABLE PROFILE + CREATOR STUDIO ---
   const [viewingProfile, setViewingProfile] = useState(null);
   const [profilePosts, setProfilePosts] = useState([]);
   const [showAvatarZoom, setShowAvatarZoom] = useState(false);
@@ -51,10 +42,32 @@ export default function SocialHub({ currentUser, myProfile, requireVip, onOpenPr
   const [selectedFilter, setSelectedFilter] = useState('none');
   const [brightness, setBrightness] = useState(100);
   const [overlayText, setOverlayText] = useState('');
-  const [musicTrack, setMusicTrack] = useState('none');
+
+  // --- REAL MUSIC v2: Search real songs via iTunes (FREE, no key) ---
   const [showMusicPicker, setShowMusicPicker] = useState(false);
-  const [showDraftSaved, setShowDraftSaved] = useState(false);
+  const [musicQuery, setMusicQuery] = useState('');
+  const [musicResults, setMusicResults] = useState([]);
+  const [searchingMusic, setSearchingMusic] = useState(false);
+  const [selectedMusic, setSelectedMusic] = useState(null); // {trackName, artistName, artwork, previewUrl}
+  const [playingPreviewId, setPlayingPreviewId] = useState(null);
   const audioRef = useRef(null);
+  const [showDraftSaved, setShowDraftSaved] = useState(false);
+
+  const searchRealMusic = async () => {
+    if (!musicQuery.trim()) return;
+    setSearchingMusic(true);
+    try {
+      const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(musicQuery)}&media=music&limit=15`);
+      const data = await res.json();
+      setMusicResults((data.results || []).map(t => ({ id: t.trackId, trackName: t.trackName, artistName: t.artistName, artwork: t.artworkUrl100?.replace('100x100', '200x200'), previewUrl: t.previewUrl, collectionName: t.collectionName })));
+    } catch (e) { setFeedMessage('Music search failed. Check internet and try again.'); }
+    finally { setSearchingMusic(false); }
+  };
+
+  const playPreview = (track) => {
+    if (playingPreviewId === track.id) { audioRef.current?.pause(); setPlayingPreviewId(null); return; }
+    if (audioRef.current) { audioRef.current.src = track.previewUrl; audioRef.current.play(); setPlayingPreviewId(track.id); }
+  };
 
   useEffect(() => { fetchSocialData(); }, []);
   useEffect(() => { if (currentUser) fetchLikesAndSaves(); }, [currentUser]);
@@ -117,14 +130,14 @@ export default function SocialHub({ currentUser, myProfile, requireVip, onOpenPr
       }
       const authorName = myProfile?.full_name || currentUser.user_metadata?.full_name || currentUser.email?.split('@')[0] || 'Zenith Member';
       const authorCountry = myProfile?.country || currentUser.user_metadata?.country || 'Global';
-      const meta = { filter: selectedFilter, brightness, overlayText, music: musicTrack };
+      const meta = { filter: selectedFilter, brightness, overlayText, music: selectedMusic };
       const finalCaption = `ZENITH_META:${JSON.stringify(meta)}|CAPTION:${caption}`;
       const { error: insertError } = await supabase.from('posts').insert({ user_id: currentUser.id, author_name: authorName, author_country: authorCountry, author_avatar_url: myProfile?.avatar_url || null, is_vip: myProfile?.is_vip || false, caption: finalCaption, media_url: mediaUrl, media_type: mediaType, likes_count: 0 });
       if (insertError) throw new Error('Post could not be saved: ' + insertError.message);
-      setCaption(''); setFile(null); setPreviewUrl(null); setOverlayText(''); setSelectedFilter('none'); setBrightness(100); setMusicTrack('none'); setShowEditTools(false); setFeedMessage('Posted! Your post is live on Global Feed with music + filter.'); await fetchSocialData();
+      setCaption(''); setFile(null); setPreviewUrl(null); setOverlayText(''); setSelectedFilter('none'); setBrightness(100); setSelectedMusic(null); setMusicResults([]); setMusicQuery(''); setShowEditTools(false); setFeedMessage('Posted! Your post is live with REAL music 🎵'); await fetchSocialData();
     } catch (err) { setFeedMessage(err.message); } finally { setPosting(false); }
   };
-  const handleCreateGroup = async (e) => {
+    const handleCreateGroup = async (e) => {
     e.preventDefault(); setFeedMessage('');
     if (!currentUser) { setFeedMessage('Please login first to create a group.'); return; }
     const { error } = await supabase.from('groups').insert({ creator_id: currentUser.id, name: groupName, category: groupCat, description: groupDesc });
@@ -167,19 +180,27 @@ export default function SocialHub({ currentUser, myProfile, requireVip, onOpenPr
       {feedMessage && <div className="bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-3 rounded-xl">{feedMessage}</div>}
       {subTab === 'feed' && (<>
         <form onSubmit={handleCreatePost} className="zenith-card rounded-2xl p-3.5 space-y-2.5">
-          <textarea rows="2" placeholder="Share a status, dating vibe, or upload photo/video... Add music + filter to stand out ✨" value={caption} onChange={(e) => setCaption(e.target.value)} className="w-full bg-[#06060c] border border-slate-800 rounded-xl p-2.5 text-xs focus:outline-none focus:border-amber-500" />
+          <textarea rows="2" placeholder="Share a status, dating vibe, or upload photo/video... Add REAL music 🎵" value={caption} onChange={(e) => setCaption(e.target.value)} className="w-full bg-[#06060c] border border-slate-800 rounded-xl p-2.5 text-xs focus:outline-none focus:border-amber-500" />
+          {selectedMusic && <div className="flex items-center gap-2 bg-purple-600/20 border border-purple-500/30 rounded-xl p-2"><img src={selectedMusic.artwork} className="w-10 h-10 rounded-lg" /><div className="flex-1"><p className="text-xs font-bold">{selectedMusic.trackName}</p><p className="text-[10px] text-slate-400">{selectedMusic.artistName}</p></div><button type="button" onClick={() => setSelectedMusic(null)} className="text-xs bg-red-500 px-2 py-1 rounded-lg font-bold">Remove</button></div>}
           {previewUrl && (<div className="relative">
             {file?.type.startsWith('video') ? (<video src={previewUrl} controls className="w-full max-h-96 rounded-xl bg-black object-contain" style={{ filter: `${getFilterCss(selectedFilter)} brightness(${brightness}%)` }} />) : (<img src={previewUrl} alt="Preview" className="w-full max-h-96 rounded-xl bg-black object-contain" style={{ filter: `${getFilterCss(selectedFilter)} brightness(${brightness}%)` }} />)}
             {overlayText && <div className="absolute inset-0 flex items-center justify-center pointer-events-none"><span className="text-2xl font-black text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] text-center px-4">{overlayText}</span></div>}
             <button type="button" onClick={() => { setFile(null); setPreviewUrl(null); setShowEditTools(false); }} className="absolute top-2 right-2 bg-black/70 text-white rounded-full p-1.5"><X className="w-4 h-4" /></button>
-            <p className="text-[10px] text-slate-400 mt-1">Preview — this is exactly how it will look • Filter: {FILTERS.find(f=>f.id===selectedFilter)?.name} • Music: {MUSIC_TRACKS.find(m=>m.id===musicTrack)?.name || 'No Music'}</p>
+            <p className="text-[10px] text-slate-400 mt-1">Preview • Filter: {FILTERS.find(f=>f.id===selectedFilter)?.name} • Music: {selectedMusic ? selectedMusic.trackName + ' - ' + selectedMusic.artistName : 'No Music'}</p>
           </div>)}
           {showEditTools && (<div className="bg-[#06060c] border border-amber-500/30 rounded-2xl p-3 space-y-3">
-            <p className="text-xs font-black text-amber-400 flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> ZENITH CREATOR STUDIO — Edit, Filter, Music</p>
+            <p className="text-xs font-black text-amber-400 flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> ZENITH CREATOR STUDIO — Edit, Filter, REAL Music</p>
             <div className="flex gap-1.5 overflow-x-auto pb-1">{FILTERS.map(f => (<button key={f.id} type="button" onClick={() => setSelectedFilter(f.id)} className={`shrink-0 px-3 py-1.5 rounded-full text-[10px] font-bold border ${selectedFilter===f.id ? 'bg-amber-400 text-black border-amber-400' : 'border-slate-700 text-slate-300'}`}>{f.name}</button>))}</div>
             <div><label className="text-[10px] text-slate-400 font-bold">Brightness: {brightness}%</label><input type="range" min="50" max="150" value={brightness} onChange={(e)=>setBrightness(Number(e.target.value))} className="w-full accent-amber-400" /></div>
             <div className="flex gap-2"><div className="flex-1 flex items-center gap-1 bg-[#121224] border border-slate-700 rounded-xl px-2"><Type className="w-3.5 h-3.5 text-amber-400" /><input value={overlayText} onChange={(e)=>setOverlayText(e.target.value)} placeholder="Text on photo... e.g. ZENITH LIVE ❤️" className="w-full bg-transparent py-2 text-xs outline-none" /></div><button type="button" onClick={()=>setShowMusicPicker(!showMusicPicker)} className="bg-purple-600 px-3 rounded-xl text-xs font-bold flex items-center gap-1"><Music className="w-3.5 h-3.5" /> Music 🎵</button></div>
-            {showMusicPicker && (<div className="space-y-1.5">{MUSIC_TRACKS.map(m => (<button key={m.id} type="button" onClick={()=>{ setMusicTrack(m.id); if(m.url){ if(audioRef.current){ audioRef.current.src=m.url; audioRef.current.play(); } } else if(audioRef.current) audioRef.current.pause(); }} className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold ${musicTrack===m.id ? 'bg-purple-600 text-white' : 'bg-[#121224] text-slate-300'}`}>{m.name}</button>))}<audio ref={audioRef} controls className="w-full h-8" /><p className="text-[10px] text-slate-500">Preview music here. It will be saved with your post.</p></div>)}
+            {showMusicPicker && (<div className="space-y-2 bg-[#121224] border border-purple-500/30 rounded-xl p-3">
+              <p className="text-[11px] font-bold text-purple-300">🎵 Search REAL Music — Asake, Burna Boy, Davido, Rema, Ayra Starr...</p>
+              <div className="flex gap-2"><input value={musicQuery} onChange={(e)=>setMusicQuery(e.target.value)} onKeyDown={(e)=>{ if(e.key==='Enter'){ e.preventDefault(); searchRealMusic(); } }} placeholder="Search artist or song... e.g. Asake Lonely At The Top" className="flex-1 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2 text-xs" /><button type="button" onClick={searchRealMusic} disabled={searchingMusic} className="bg-purple-600 px-3 rounded-xl text-xs font-bold flex items-center gap-1"><Search className="w-3.5 h-3.5" /> {searchingMusic ? '...' : 'Search'}</button></div>
+              <div className="space-y-1.5 max-h-72 overflow-y-auto">{musicResults.map(t => (<div key={t.id} className={`flex items-center gap-2 p-2 rounded-xl ${selectedMusic?.id===t.id ? 'bg-purple-600' : 'bg-[#06060c]'}`}><img src={t.artwork} className="w-10 h-10 rounded-lg" /><div className="flex-1 min-w-0"><p className="text-xs font-bold truncate">{t.trackName}</p><p className="text-[10px] text-slate-400 truncate">{t.artistName}</p></div><button type="button" onClick={()=>playPreview(t)} className="bg-white/20 p-2 rounded-full">{playingPreviewId===t.id ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}</button><button type="button" onClick={()=>{ setSelectedMusic(t); setShowMusicPicker(false); if(audioRef.current) audioRef.current.pause(); setPlayingPreviewId(null); }} className="bg-amber-400 text-black px-2 py-1.5 rounded-lg text-[10px] font-black">Use Song</button></div>))}</div>
+              {musicResults.length===0 && !searchingMusic && <p className="text-[10px] text-slate-500">Try: Asake, Burna Boy, Davido, Rema, Seyi Vibez, Ayra Starr</p>}
+              <audio ref={audioRef} controls className="w-full h-8" />
+              <p className="text-[10px] text-slate-500">Tap ▶ to preview 30 sec. Tap Use Song to attach to your post.</p>
+            </div>)}
           </div>)}
           <input ref={galleryRef} type="file" accept="image/*" onChange={handleFilePick} className="hidden" />
           <input ref={videoRef2} type="file" accept="video/*" onChange={handleFilePick} className="hidden" />
@@ -204,7 +225,7 @@ export default function SocialHub({ currentUser, myProfile, requireVip, onOpenPr
         </form>
         <div className="space-y-3">
           {posts.length === 0 && <p className="text-center text-xs text-slate-400 py-6">No posts yet—be the first to post on Zenith Live!</p>}
-          {posts.map((p) => { const { meta, text } = parsePostMeta(p.caption); const musicName = MUSIC_TRACKS.find(m=>m.id===meta.music)?.name; return (
+          {posts.map((p) => { const { meta, text } = parsePostMeta(p.caption); const song = meta.music; return (
             <div key={p.id} className="zenith-card rounded-2xl p-3.5 space-y-2.5 relative">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -216,14 +237,13 @@ export default function SocialHub({ currentUser, myProfile, requireVip, onOpenPr
                 </div></div>
               {showReportFor === p.id && (<div className="bg-[#06060c] border border-red-500/30 rounded-xl p-3 space-y-2"><p className="text-xs font-bold">Why are you reporting this post?</p><select value={reportReason} onChange={(e) => setReportReason(e.target.value)} className="w-full bg-[#10101e] border border-slate-700 rounded-lg px-2 py-2 text-xs"><option>Spam</option><option>Nudity / Explicit</option><option>Harassment / Bullying</option><option>Fake / Scam</option><option>Underage</option><option>Other</option></select><div className="flex gap-2"><button onClick={() => handleReportPost(p)} className="flex-1 bg-red-500 py-2 rounded-lg text-xs font-bold">Submit Report</button><button onClick={() => setShowReportFor(null)} className="flex-1 bg-slate-700 py-2 rounded-lg text-xs">Cancel</button></div></div>)}
               {text && <p className="text-xs text-slate-200 whitespace-pre-wrap">{text}</p>}
-              {meta.music && meta.music !== 'none' && <div className="flex items-center gap-1.5 bg-purple-600/20 border border-purple-500/30 rounded-full px-3 py-1 w-fit"><Music className="w-3 h-3 text-purple-300" /><span className="text-[10px] font-bold text-purple-200">🎵 {musicName}</span><audio src={MUSIC_TRACKS.find(m=>m.id===meta.music)?.url} controls className="h-6 w-32" /></div>}
-              {p.media_url && p.media_type === 'image' && (<div className="relative group cursor-pointer" onClick={() => setFullscreenImg(p.media_url)}><img src={p.media_url} alt="Post" className="w-full max-h-[500px] object-contain rounded-xl bg-black" style={{ filter: `${getFilterCss(meta.filter)} brightness(${meta.brightness || 100}%)` }} />{meta.overlayText && <div className="absolute inset-0 flex items-center justify-center pointer-events-none"><span className="text-2xl font-black text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] text-center px-4">{meta.overlayText}</span></div>}<div className="absolute top-2 right-2 bg-black/60 p-1.5 rounded-full opacity-0 group-hover:opacity-100"><Maximize2 className="w-3.5 h-3.5 text-white" /></div><p className="text-[10px] text-slate-500 text-center mt-1">Tap photo to view full • {new Date(p.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p></div>)}
+              {song && song.previewUrl && <div className="flex items-center gap-2 bg-purple-600/20 border border-purple-500/30 rounded-xl p-2"><img src={song.artwork} className="w-10 h-10 rounded-lg" /><div className="flex-1 min-w-0"><p className="text-xs font-bold truncate">🎵 {song.trackName}</p><p className="text-[10px] text-slate-400 truncate">{song.artistName}</p></div><audio src={song.previewUrl} controls className="h-8 w-32" /></div>}
+              {p.media_url && p.media_type === 'image' && (<div className="relative group cursor-pointer" onClick={() => setFullscreenImg(p.media_url)}><img src={p.media_url} alt="Post" className="w-full max-h-[500px] object-contain rounded-xl bg-black" style={{ filter: `${getFilterCss(meta.filter)} brightness(${meta.brightness || 100}%)` }} />{meta.overlayText && <div className="absolute inset-0 flex items-center justify-center pointer-events-none"><span className="text-2xl font-black text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] text-center px-4">{meta.overlayText}</span></div>}<div className="absolute top-2 right-2 bg-black/60 p-1.5 rounded-full opacity-0 group-hover:opacity-100"><Maximize2 className="w-3.5 h-3.5 text-white" /></div></div>)}
               {p.media_url && p.media_type === 'video' && <video src={p.media_url} controls className="w-full max-h-[500px] rounded-xl bg-black" style={{ filter: `${getFilterCss(meta.filter)} brightness(${meta.brightness || 100}%)` }} />}
               <div className="flex items-center gap-4 pt-1">
                 <button onClick={() => handleLike(p)} className={`flex items-center gap-1 text-xs font-bold ${likedIds.has(p.id) ? 'text-rose-500' : 'text-rose-400'}`}><Heart className={`w-4 h-4 ${likedIds.has(p.id) ? 'fill-rose-500' : ''}`} /> {p.likes_count || 0} {p.likes_count === 1 ? 'Like' : 'Likes'}</button>
                 <button onClick={() => openUserProfile(p)} className="text-[11px] font-bold text-amber-400 flex items-center gap-1"><Eye className="w-3.5 h-3.5" /> View Profile</button>
                 {savedIds.has(p.id) && <span className="text-[10px] text-amber-400 flex items-center gap-1"><Bookmark className="w-3 h-3 fill-amber-400" /> Saved</span>}
-                {likingId === p.id && <span className="text-[10px] text-slate-400">Saving...</span>}
               </div>
             </div>
           ); })}
@@ -244,11 +264,9 @@ export default function SocialHub({ currentUser, myProfile, requireVip, onOpenPr
           <div className="pt-14 px-4 pb-10">
             <h2 className="text-xl font-black text-amber-400">{viewingProfile.name}</h2>
             <p className="text-xs text-slate-400">{viewingProfile.country} • {viewingProfile.is_online ? '● Online' : 'Offline'} • Tap photo to zoom</p>
-            <div className="flex gap-2 mt-4"><button onClick={() => { if (onStartCall) onStartCall(viewingProfile, 'voice'); else setFeedMessage('Voice call starting...'); }} className="flex-1 bg-emerald-500 text-white py-2.5 rounded-full font-extrabold text-xs flex items-center justify-center gap-1"><Phone className="w-4 h-4" /> Voice Call</button><button onClick={() => { if (onStartCall) onStartCall(viewingProfile, 'video'); else setFeedMessage('Video call starting...'); }} className="flex-1 bg-blue-600 text-white py-2.5 rounded-full font-extrabold text-xs flex items-center justify-center gap-1"><Video className="w-4 h-4" /> Video Call</button></div>
-            <div className="flex gap-2 mt-2"><button onClick={() => { if (onOpenChat) onOpenChat(viewingProfile); setViewingProfile(null); }} className="flex-1 bg-amber-400 text-black py-2.5 rounded-full font-extrabold text-xs flex items-center justify-center gap-1"><MessageCircle className="w-4 h-4" /> Message</button><button onClick={() => setFeedMessage(`You are now following ${viewingProfile.name}`)} className="flex-1 border border-amber-400 text-amber-400 py-2.5 rounded-full font-extrabold text-xs">Follow</button></div>
-            <h3 className="font-black mt-6 mb-2 text-amber-400 text-sm">Posts & Videos • {profilePosts.length}</h3>
-            {profilePosts.length === 0 && <p className="text-xs text-slate-400">No posts yet from this user.</p>}
-                        <div className="flex gap-2 mt-2"><button onClick={() => { if (onOpenChat) onOpenChat(viewingProfile); setViewingProfile(null); }} className="flex-1 bg-amber-400 text-black py-2.5 rounded-full font-extrabold text-xs flex items-center justify-center gap-1"><MessageCircle className="w-4 h-4" /> Message</button><button onClick={() => setFeedMessage(`You are now following ${viewingProfile.name}`)} className="flex-1 border border-amber-400 text-amber-400 py-2.5 rounded-full font-extrabold text-xs">Follow</button></div>
+            <div className="flex gap-2 mt-4"><button onClick={() => { if (onStartCall) onStartCall(viewingProfile, 'voice'); else setFeedMessage('Voice call starting...'); }} className="flex-1 bg-emerald-500 text-white py-2.5 rounded-full font-extrabold text-xs flex items-center justify-center gap-1"><Phone className="w-4 h-4" /> Voice Call (VIP)</button><button onClick={() => { if (onStartCall) onStartCall(viewingProfile, 'video'); else setFeedMessage('Video call starting...'); }} className="flex-1 bg-blue-600 text-white py-2.5 rounded-full font-extrabold text-xs flex items-center justify-center gap-1"><Video className="w-4 h-4" /> Video Call (VIP)</button></div>
+            {/* SINGLE Message + Follow ONLY - DUPLICATE REMOVED */}
+            <div className="flex gap-2 mt-2"><button onClick={() => { if (onOpenChat) onOpenChat(viewingProfile); setViewingProfile(null); }} className="flex-1 bg-amber-400 text-black py-2.5 rounded-full font-extrabold text-xs flex items-center justify-center gap-1"><MessageCircle className="w-4 h-4" /> Message FREE</button><button onClick={() => setFeedMessage(`You are now following ${viewingProfile.name}`)} className="flex-1 border border-amber-400 text-amber-400 py-2.5 rounded-full font-extrabold text-xs">Follow</button></div>
             <h3 className="font-black mt-6 mb-2 text-amber-400 text-sm">Posts & Videos • {profilePosts.length}</h3>
             {profilePosts.length === 0 && <p className="text-xs text-slate-400">No posts yet from this user.</p>}
             <div className="grid grid-cols-3 gap-1">{profilePosts.map(pp => { const { meta } = parsePostMeta(pp.caption); return (<div key={pp.id} className="relative">{pp.media_type === 'video' ? <video src={pp.media_url} className="w-full h-28 object-cover rounded" style={{ filter: getFilterCss(meta.filter) }} /> : pp.media_url ? <img src={pp.media_url} className="w-full h-28 object-cover rounded" style={{ filter: getFilterCss(meta.filter) }} /> : <div className="w-full h-28 bg-[#121224] rounded flex items-center justify-center text-[10px] p-1 text-center">{parsePostMeta(pp.caption).text?.slice(0,40)}</div>}<span className="absolute bottom-1 left-1 text-[8px] bg-black/80 px-1 rounded text-white">{new Date(pp.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>); })}</div>
@@ -258,4 +276,4 @@ export default function SocialHub({ currentUser, myProfile, requireVip, onOpenPr
       )}
     </div>
   );
-}
+        }
