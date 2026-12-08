@@ -15,6 +15,54 @@ const FILTERS = [
 export default function SocialHub({ currentUser, myProfile, requireVip, onOpenProfile, onStartCall, onOpenChat }) {
   const [subTab, setSubTab] = useState('feed');
   const [posts, setPosts] = useState([]);
+  // ===== V4 STEP 1B: COMMENTS + FOLLOWS =====
+const [commentsMap, setCommentsMap] = useState({});
+const [showCommentsFor, setShowCommentsFor] = useState(null);
+const [commentText, setCommentText] = useState("");
+const [replyTo, setReplyTo] = useState(null);
+const [followingIds, setFollowingIds] = useState([]);
+const [viewProfile, setViewProfile] = useState(null);
+
+async function loadComments(postId){
+  const { data } = await supabase.from('post_comments').select('*').eq('post_id', postId).order('created_at', {ascending:true});
+  setCommentsMap(m => ({...m, [postId]: data || []}));
+}
+async function sendComment(postId){
+  if(!commentText.trim()) return;
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data } = await supabase.from('post_comments').insert({
+    post_id: postId, user_id: user.id,
+    user_name: profile?.name || 'Member',
+    user_avatar: profile?.avatar_url || '',
+    content: commentText, parent_id: replyTo?.id || null
+  }).select().single();
+  if(data){ setCommentsMap(m => ({...m, [postId]: [...(m[postId]||[]), data]})); }
+  setCommentText(""); setReplyTo(null);
+  // Notify post owner later in Step 3
+}
+async function deleteComment(postId, commentId){
+  if(!confirm('Delete this comment?')) return;
+  await supabase.from('post_comments').delete().eq('id', commentId);
+  setCommentsMap(m => ({...m, [postId]: (m[postId]||[]).filter(c=>c.id!==commentId)}));
+}
+async function toggleFollow(targetId){
+  const { data: { user } } = await supabase.auth.getUser();
+  if(!user || user.id===targetId) return;
+  const isFollowing = followingIds.includes(targetId);
+  if(isFollowing){
+    await supabase.from('follows').delete().eq('follower_id', user.id).eq('following_id', targetId);
+    setFollowingIds(f => f.filter(id=>id!==targetId));
+  } else {
+    await supabase.from('follows').insert({follower_id: user.id, following_id: targetId});
+    setFollowingIds(f => [...f, targetId]);
+  }
+}
+async function loadFollowing(){
+  const { data: { user } } = await supabase.auth.getUser();
+  if(!user) return;
+  const { data } = await supabase.from('follows').select('following_id').eq('follower_id', user.id);
+  setFollowingIds((data||[]).map(r=>r.following_id));
+}
   const [groups, setGroups] = useState([]);
   const [caption, setCaption] = useState('');
   const [file, setFile] = useState(null);
