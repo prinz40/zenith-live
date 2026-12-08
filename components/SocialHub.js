@@ -1,14 +1,39 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
-import { Image as ImageIcon, Heart, Users, Plus, Send, Crown, MoreHorizontal, Bookmark, Flag, Trash2, X, Maximize2, Camera, FolderOpen, Video as VideoIcon, Images, Music, SlidersHorizontal, Type, Phone, Video, MessageCircle, Eye, Sparkles, Search, Play, Pause } from 'lucide-react';
+import { Image as ImageIcon } from 'lucide-react';
+import { Heart } from 'lucide-react';
+import { Users } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { Send } from 'lucide-react';
+import { Crown } from 'lucide-react';
+import { MoreHorizontal } from 'lucide-react';
+import { Bookmark } from 'lucide-react';
+import { Flag } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
+import { X } from 'lucide-react';
+import { Maximize2 } from 'lucide-react';
+import { Camera } from 'lucide-react';
+import { Video as VideoIcon } from 'lucide-react';
+import { Images } from 'lucide-react';
+import { Music } from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
+import { Type } from 'lucide-react';
+import { Phone } from 'lucide-react';
+import { Video } from 'lucide-react';
+import { MessageCircle } from 'lucide-react';
+import { Eye } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
+import { Search } from 'lucide-react';
+import { Play } from 'lucide-react';
+import { Pause } from 'lucide-react';
 
 const FILTERS = [
   { id: 'none', name: 'Original', css: 'none' },
-  { id: 'gold', name: 'Zenith Gold', css: 'sepia(0.4) saturate(1.6) contrast(1.1) brightness(1.05)' },
-  { id: 'royal', name: 'Royal Blue', css: 'hue-rotate(200deg) saturate(1.3) contrast(1.1)' },
-  { id: 'vintage', name: 'Vintage', css: 'sepia(0.6) contrast(0.95) brightness(0.95)' },
-  { id: 'bright', name: 'Bright', css: 'brightness(1.3) saturate(1.2) contrast(1.05)' },
+  { id: 'gold', name: 'Zenith Gold', css: 'sepia(0.4) saturate(1.6)' },
+  { id: 'royal', name: 'Royal Blue', css: 'hue-rotate(200deg) saturate(1.3)' },
+  { id: 'vintage', name: 'Vintage', css: 'sepia(0.6) contrast(0.95)' },
+  { id: 'bright', name: 'Bright', css: 'brightness(1.3) saturate(1.2)' },
   { id: 'bw', name: 'Black & White', css: 'grayscale(1) contrast(1.1)' },
 ];
 
@@ -16,7 +41,13 @@ const MUSIC_GENRES = ['All','Gospel','Hip-Hop','Afrobeats','Amapiano','Blues','R
 const TEXT_COLORS = ['#FFFFFF','#F5C518','#FF3B30','#3B82F6','#22C55E','#000000','#FF69B4'];
 const EMOJIS = ['😀','😂','❤️','🔥','😮','😢','😡','👍','🎉','😍'];
 
-export default function SocialHub({ currentUser, myProfile, requireVip, onOpenProfile, onStartCall, onOpenChat }) {
+export default function SocialHub(props) {
+  const currentUser = props.currentUser;
+  const myProfile = props.myProfile;
+  const requireVip = props.requireVip;
+  const onOpenProfile = props.onOpenProfile;
+  const onStartCall = props.onStartCall;
+  const onOpenChat = props.onOpenChat;
   const [subTab, setSubTab] = useState('feed');
   const [posts, setPosts] = useState([]);
   const [commentsMap, setCommentsMap] = useState({});
@@ -33,61 +64,6 @@ export default function SocialHub({ currentUser, myProfile, requireVip, onOpenPr
   const [textSize, setTextSize] = useState('text-2xl');
   const [textPosition, setTextPosition] = useState('center');
   const [showEmojiFor, setShowEmojiFor] = useState(null);
-
-  async function loadComments(postId){
-    const { data } = await supabase.from('post_comments').select('*').eq('post_id', postId).order('created_at', {ascending:true});
-    setCommentsMap(m => ({...m, [postId]: data || []}));
-  }
-  async function sendComment(postId){
-    if(!commentText.trim()) return;
-    if(!currentUser){ alert('Login to comment'); return; }
-    if(editingCommentId){
-      await supabase.from('post_comments').update({content: commentText, is_edited: true}).eq('id', editingCommentId);
-      setEditingCommentId(null); setCommentText(""); loadComments(postId); return;
-    }
-    const { data } = await supabase.from('post_comments').insert({
-      post_id: postId, user_id: currentUser.id,
-      user_name: myProfile?.full_name || currentUser.user_metadata?.full_name || 'Member',
-      user_avatar: myProfile?.avatar_url || '',
-      content: commentText, parent_id: replyTo?.id || null
-    }).select().single();
-    if(data){ setCommentsMap(m => ({...m, [postId]: [...(m[postId]||[]), data]})); }
-    setCommentText(""); setReplyTo(null);
-  }
-  async function deleteComment(postId, commentId){
-    if(!confirm('Delete this comment?')) return;
-    await supabase.from('post_comments').delete().eq('id', commentId);
-    setCommentsMap(m => ({...m, [postId]: (m[postId]||[]).filter(c=>c.id!==commentId)}));
-  }
-  async function toggleFollow(targetId){
-    if(!currentUser){ alert('Login to follow'); return; }
-    if(currentUser.id===targetId) return;
-    const isFollowing = followingIds.includes(targetId);
-    if(isFollowing){
-      await supabase.from('follows').delete().eq('follower_id', currentUser.id).eq('following_id', targetId);
-      setFollowingIds(f => f.filter(id=>id!==targetId));
-    } else {
-      await supabase.from('follows').insert({follower_id: currentUser.id, following_id: targetId});
-      setFollowingIds(f => [...f, targetId]);
-    }
-  }
-  async function loadFollowing(){
-    if(!currentUser) return;
-    const { data } = await supabase.from('follows').select('following_id').eq('follower_id', currentUser.id);
-    setFollowingIds((data||[]).map(r=>r.following_id));
-  }
-  async function saveEditedPost(post){
-    const { meta } = parsePostMeta(post.caption);
-    const finalCaption = `ZENITH_META:${JSON.stringify(meta)}|CAPTION:${editingPostText}`;
-    await supabase.from('posts').update({caption: finalCaption, is_edited: true}).eq('id', post.id);
-    setPosts(prev => prev.map(x => x.id===post.id ? {...x, caption: finalCaption} : x));
-    setEditingPostId(null); setEditingPostText("");
-  }
-  async function toggleHidePost(post){
-    const newHidden = !post.is_hidden;
-    await supabase.from('posts').update({is_hidden: newHidden}).eq('id', post.id);
-    setPosts(prev => prev.map(x => x.id===post.id ? {...x, is_hidden: newHidden} : x));
-      }
     const [groups, setGroups] = useState([]);
   const [caption, setCaption] = useState('');
   const [file, setFile] = useState(null);
@@ -106,7 +82,9 @@ export default function SocialHub({ currentUser, myProfile, requireVip, onOpenPr
   const [showGroupForm, setShowGroupForm] = useState(false);
   const [likingId, setLikingId] = useState(null);
   const [showMediaPicker, setShowMediaPicker] = useState(false);
-  const galleryRef = useRef(null); const videoRef2 = useRef(null); const cameraRef = useRef(null);
+  const galleryRef = useRef(null);
+  const videoRef2 = useRef(null);
+  const cameraRef = useRef(null);
   const [viewingProfile, setViewingProfile] = useState(null);
   const [profilePosts, setProfilePosts] = useState([]);
   const [showAvatarZoom, setShowAvatarZoom] = useState(false);
@@ -121,143 +99,318 @@ export default function SocialHub({ currentUser, myProfile, requireVip, onOpenPr
   const [selectedMusic, setSelectedMusic] = useState(null);
   const [playingPreviewId, setPlayingPreviewId] = useState(null);
   const audioRef = useRef(null);
-  const searchRealMusic = async () => {
+
+  async function loadComments(postId) {
+    const res = await supabase.from('post_comments').select('*').eq('post_id', postId).order('created_at', { ascending: true });
+    setCommentsMap(function(m) { return { ...m, [postId]: res.data || [] }; });
+  }
+  async function sendComment(postId) {
+    if (!commentText.trim()) return;
+    if (!currentUser) { alert('Login to comment'); return; }
+    if (editingCommentId) {
+      await supabase.from('post_comments').update({ content: commentText, is_edited: true }).eq('id', editingCommentId);
+      setEditingCommentId(null);
+      setCommentText("");
+      loadComments(postId);
+      return;
+    }
+    const res = await supabase.from('post_comments').insert({
+      post_id: postId,
+      user_id: currentUser.id,
+      user_name: myProfile?.full_name || 'Member',
+      user_avatar: myProfile?.avatar_url || '',
+      content: commentText,
+      parent_id: replyTo?.id || null
+    }).select().single();
+    if (res.data) {
+      setCommentsMap(function(m) { return { ...m, [postId]: [...(m[postId] || []), res.data] }; });
+    }
+    setCommentText("");
+    setReplyTo(null);
+  }
+  async function deleteComment(postId, commentId) {
+    if (!confirm('Delete this comment?')) return;
+    await supabase.from('post_comments').delete().eq('id', commentId);
+    setCommentsMap(function(m) { return { ...m, [postId]: (m[postId] || []).filter(function(c) { return c.id !== commentId; }) }; });
+  }
+  async function toggleFollow(targetId) {
+    if (!currentUser) { alert('Login to follow'); return; }
+    if (currentUser.id === targetId) return;
+    const isFollowing = followingIds.includes(targetId);
+    if (isFollowing) {
+      await supabase.from('follows').delete().eq('follower_id', currentUser.id).eq('following_id', targetId);
+      setFollowingIds(function(f) { return f.filter(function(id) { return id !== targetId; }); });
+    } else {
+      await supabase.from('follows').insert({ follower_id: currentUser.id, following_id: targetId });
+      setFollowingIds(function(f) { return [...f, targetId]; });
+    }
+  }
+  async function loadFollowing() {
+    if (!currentUser) return;
+    const res = await supabase.from('follows').select('following_id').eq('follower_id', currentUser.id);
+    setFollowingIds((res.data || []).map(function(r) { return r.following_id; }));
+  }
+  async function saveEditedPost(post) {
+    const parsed = parsePostMeta(post.caption);
+    const finalCaption = 'ZENITH_META:' + JSON.stringify(parsed.meta) + '|CAPTION:' + editingPostText;
+    await supabase.from('posts').update({ caption: finalCaption, is_edited: true }).eq('id', post.id);
+    setPosts(function(prev) { return prev.map(function(x) { return x.id === post.id ? { ...x, caption: finalCaption } : x; }); });
+    setEditingPostId(null);
+    setEditingPostText("");
+  }
+  async function toggleHidePost(post) {
+    const newHidden = !post.is_hidden;
+    await supabase.from('posts').update({ is_hidden: newHidden }).eq('id', post.id);
+    setPosts(function(prev) { return prev.map(function(x) { return x.id === post.id ? { ...x, is_hidden: newHidden } : x; }); });
+  }
+    const searchRealMusic = async () => {
     if (!musicQuery.trim()) return;
     setSearchingMusic(true);
     try {
-      const genreTerm = musicGenre !== 'All' ? ` ${musicGenre}` : '';
-      const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(musicQuery + genreTerm)}&media=music&limit=15`);
+      const genreTerm = musicGenre !== 'All' ? ' ' + musicGenre : '';
+      const url = 'https://itunes.apple.com/search?term=';
+      const full = url + encodeURIComponent(musicQuery + genreTerm) + '&media=music&limit=15';
+      const res = await fetch(full);
       const data = await res.json();
-      setMusicResults((data.results || []).map(t => ({ id: t.trackId, trackName: t.trackName, artistName: t.artistName, artwork: t.artworkUrl100?.replace('100x100', '200x200'), previewUrl: t.previewUrl, collectionName: t.collectionName, genre: t.primaryGenreName })));
-    } catch (e) { setFeedMessage('Music search failed. Check internet and try again.'); }
-    finally { setSearchingMusic(false); }
+      setMusicResults((data.results || []).map(function(t) {
+        return {
+          id: t.trackId,
+          trackName: t.trackName,
+          artistName: t.artistName,
+          artwork: t.artworkUrl100?.replace('100x100', '200x200'),
+          previewUrl: t.previewUrl,
+          genre: t.primaryGenreName
+        };
+      }));
+    } catch (e) {
+      setFeedMessage('Music search failed. Check internet and try again.');
+    }
+    setSearchingMusic(false);
   };
   const playPreview = (track) => {
-    if (playingPreviewId === track.id) { audioRef.current?.pause(); setPlayingPreviewId(null); return; }
-    if (audioRef.current) { audioRef.current.src = track.previewUrl; audioRef.current.play(); setPlayingPreviewId(track.id); }
+    if (playingPreviewId === track.id) {
+      if (audioRef.current) audioRef.current.pause();
+      setPlayingPreviewId(null);
+      return;
+    }
+    if (audioRef.current) {
+      audioRef.current.src = track.previewUrl;
+      audioRef.current.play();
+      setPlayingPreviewId(track.id);
+    }
   };
-  useEffect(() => { fetchSocialData(); }, []);
-  useEffect(() => { if (currentUser){ fetchLikesAndSaves(); loadFollowing(); } }, [currentUser]);
-  useEffect(() => {
-    const channel = supabase.channel('zenith-likes-live').on('postgres_changes', { event: '*', schema: 'public', table: 'post_likes' }, async (payload) => {
-      const postId = payload.new?.post_id || payload.old?.post_id; if (!postId) return;
-      const { count } = await supabase.from('post_likes').select('*', { count: 'exact', head: true }).eq('post_id', postId);
-      if (count !== null) setPosts(prev => prev.map(p => p.id === postId ? { ...p, likes_count: count } : p));
-    }).subscribe();
-    return () => { supabase.removeChannel(channel); };
+  useEffect(function() { fetchSocialData(); }, []);
+  useEffect(function() {
+    if (currentUser) { fetchLikesAndSaves(); loadFollowing(); }
+  }, [currentUser]);
+  useEffect(function() {
+    const channel = supabase.channel('zenith-likes-live');
+    channel.on('postgres_changes', { event: '*', schema: 'public', table: 'post_likes' }, async function(payload) {
+      const postId = payload.new?.post_id || payload.old?.post_id;
+      if (!postId) return;
+      const res = await supabase.from('post_likes').select('*', { count: 'exact', head: true }).eq('post_id', postId);
+      if (res.count !== null) {
+        setPosts(function(prev) { return prev.map(function(p) { return p.id === postId ? { ...p, likes_count: res.count } : p; }); });
+      }
+    });
+    channel.subscribe();
+    return function() { supabase.removeChannel(channel); };
   }, []);
-  const getFilterCss = (id) => (FILTERS.find(f => f.id === id)?.css || 'none');
+  const getFilterCss = (id) => {
+    const found = FILTERS.find(function(f) { return f.id === id; });
+    return found ? found.css : 'none';
+  };
   const parsePostMeta = (cap) => {
-    try { if (cap && cap.startsWith('ZENITH_META:')) { const end = cap.indexOf('|CAPTION:'); return { meta: JSON.parse(cap.slice(12, end)), text: cap.slice(end + 9) }; } } catch(e) {}
+    try {
+      if (cap && cap.startsWith('ZENITH_META:')) {
+        const end = cap.indexOf('|CAPTION:');
+        const meta = JSON.parse(cap.slice(12, end));
+        const text = cap.slice(end + 9);
+        return { meta: meta, text: text };
+      }
+    } catch (e) {}
     return { meta: {}, text: cap || '' };
   };
-  const getTextPositionClass = (pos) => pos==='top' ? 'items-start pt-4' : pos==='bottom' ? 'items-end pb-4' : 'items-center';
+  const getTextPositionClass = (pos) => {
+    if (pos === 'top') return 'items-start pt-4';
+    if (pos === 'bottom') return 'items-end pb-4';
+    return 'items-center';
+  };
   const openUserProfile = async (post) => {
-    const user = { id: post.user_id, name: post.author_name, country: post.author_country, avatar_url: post.author_avatar_url, is_vip: post.is_vip, is_online: post.author_online };
+    const user = {
+      id: post.user_id,
+      name: post.author_name,
+      country: post.author_country,
+      avatar_url: post.author_avatar_url,
+      is_vip: post.is_vip,
+      is_online: post.author_online
+    };
     if (onOpenProfile) { onOpenProfile(user); return; }
     setViewingProfile(user);
-    const { data } = await supabase.from('posts').select('*').eq('user_id', post.user_id).order('created_at', { ascending: false }).limit(30);
-    setProfilePosts(data || []);
+    const res = await supabase.from('posts').select('*').eq('user_id', post.user_id).order('created_at', { ascending: false }).limit(30);
+    setProfilePosts(res.data || []);
   };
-  const handleFilePick = (e) => { const f = e.target.files[0]; if (!f) return; setFile(f); if (previewUrl) URL.revokeObjectURL(previewUrl); setPreviewUrl(URL.createObjectURL(f)); setShowMediaPicker(false); setShowEditTools(true); };
+  const handleFilePick = (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    setFile(f);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(URL.createObjectURL(f));
+    setShowMediaPicker(false);
+    setShowEditTools(true);
+  };
   const fetchSocialData = async () => {
-    const { data: postData } = await supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(50);
-    if (postData) {
-      const { data: allLikes } = await supabase.from('post_likes').select('post_id');
-      const counts = {}; (allLikes || []).forEach(l => { counts[l.post_id] = (counts[l.post_id] || 0) + 1; });
-      const { data: profs } = await supabase.from('profiles').select('id,avatar_url,last_seen,is_online');
-      const profMap = {}; (profs || []).forEach(p => profMap[p.id] = p);
-      const synced = postData.map(p => ({ ...p, likes_count: counts[p.id] ?? p.likes_count ?? 0, author_avatar_url: p.author_avatar_url || profMap[p.user_id]?.avatar_url || null, author_online: profMap[p.user_id] ? (profMap[p.user_id].is_online !== false) : true }));
-      setPosts(synced.filter(p => !p.is_hidden || p.user_id === currentUser?.id));
+    const res1 = await supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(50);
+    if (res1.data) {
+      const resL = await supabase.from('post_likes').select('post_id');
+      const counts = {};
+      (resL.data || []).forEach(function(l) { counts[l.post_id] = (counts[l.post_id] || 0) + 1; });
+      const resP = await supabase.from('profiles').select('id,avatar_url,is_online');
+      const profMap = {};
+      (resP.data || []).forEach(function(p) { profMap[p.id] = p; });
+      const synced = res1.data.map(function(p) {
+        return { ...p, likes_count: counts[p.id] ?? p.likes_count ?? 0, author_avatar_url: p.author_avatar_url || profMap[p.user_id]?.avatar_url || null };
+      });
+      setPosts(synced.filter(function(p) { return !p.is_hidden || p.user_id === currentUser?.id; }));
     }
-    const { data: groupData } = await supabase.from('groups').select('*').order('created_at', { ascending: false }).limit(30);
-    if (groupData) setGroups(groupData);
+    const resG = await supabase.from('groups').select('*').order('created_at', { ascending: false }).limit(30);
+    if (resG.data) setGroups(resG.data);
   };
   const fetchLikesAndSaves = async () => {
-    const { data: likes } = await supabase.from('post_likes').select('post_id').eq('user_id', currentUser.id);
-    if (likes) setLikedIds(new Set(likes.map(l => l.post_id)));
-    const { data: saved } = await supabase.from('saved_posts').select('post_id').eq('user_id', currentUser.id);
-    if (saved) setSavedIds(new Set(saved.map(s => s.post_id)));
+    const res1 = await supabase.from('post_likes').select('post_id').eq('user_id', currentUser.id);
+    if (res1.data) setLikedIds(new Set(res1.data.map(function(l) { return l.post_id; })));
+    const res2 = await supabase.from('saved_posts').select('post_id').eq('user_id', currentUser.id);
+    if (res2.data) setSavedIds(new Set(res2.data.map(function(s) { return s.post_id; })));
   };
     const handleCreatePost = async (e) => {
-    e.preventDefault(); setFeedMessage('');
+    e.preventDefault();
+    setFeedMessage('');
     if (!currentUser) { setFeedMessage('Please Sign Up / Login first to post.'); return; }
     if (!caption.trim() && !file) { setFeedMessage('Write something or add a photo/video first.'); return; }
     setPosting(true);
     try {
-      let mediaUrl = null; let mediaType = 'text';
+      let mediaUrl = null;
+      let mediaType = 'text';
       if (file) {
-        if (file.size > 50 * 1024 * 1024) throw new Error('File too large. Max 50MB for photo/video.');
-        const ext = file.name.split('.').pop(); const filePath = `${currentUser.id}/${Date.now()}.${ext}`;
-        const { error: upErr } = await supabase.storage.from('zenith-media').upload(filePath, file);
-        if (upErr) throw new Error('Upload failed: ' + upErr.message);
-        const { data: urlData } = supabase.storage.from('zenith-media').getPublicUrl(filePath);
-        mediaUrl = urlData.publicUrl; mediaType = file.type.startsWith('video') ? 'video' : 'image';
+        if (file.size > 50 * 1024 * 1024) throw new Error('File too large. Max 50MB.');
+        const ext = file.name.split('.').pop();
+        const filePath = currentUser.id + '/' + Date.now() + '.' + ext;
+        const up = await supabase.storage.from('zenith-media').upload(filePath, file);
+        if (up.error) throw new Error('Upload failed: ' + up.error.message);
+        const urlData = supabase.storage.from('zenith-media').getPublicUrl(filePath);
+        mediaUrl = urlData.data.publicUrl;
+        mediaType = file.type.startsWith('video') ? 'video' : 'image';
       }
-      const authorName = myProfile?.full_name || currentUser.user_metadata?.full_name || currentUser.email?.split('@')[0] || 'Zenith Member';
-      const authorCountry = myProfile?.country || currentUser.user_metadata?.country || 'Global';
-      const meta = { filter: selectedFilter, brightness, overlayText, textColor, textBold, textSize, textPosition, music: selectedMusic };
-      const finalCaption = `ZENITH_META:${JSON.stringify(meta)}|CAPTION:${caption}`;
-      const { error: insertError } = await supabase.from('posts').insert({ user_id: currentUser.id, author_name: authorName, author_country: authorCountry, author_avatar_url: myProfile?.avatar_url || null, is_vip: myProfile?.is_vip || false, caption: finalCaption, media_url: mediaUrl, media_type: mediaType, likes_count: 0 });
-      if (insertError) throw new Error('Post could not be saved: ' + insertError.message);
-      setCaption(''); setFile(null); setPreviewUrl(null); setOverlayText(''); setSelectedFilter('none'); setBrightness(100); setSelectedMusic(null); setMusicResults([]); setMusicQuery(''); setShowEditTools(false); setFeedMessage('Posted! Your post is live with REAL music 🎵'); await fetchSocialData();
-    } catch (err) { setFeedMessage(err.message); } finally { setPosting(false); }
+      const authorName = myProfile?.full_name || 'Zenith Member';
+      const authorCountry = myProfile?.country || 'Global';
+      const meta = { filter: selectedFilter, brightness: brightness, overlayText: overlayText, textColor: textColor, textBold: textBold, textSize: textSize, textPosition: textPosition, music: selectedMusic };
+      const finalCaption = 'ZENITH_META:' + JSON.stringify(meta) + '|CAPTION:' + caption;
+      const ins = await supabase.from('posts').insert({
+        user_id: currentUser.id,
+        author_name: authorName,
+        author_country: authorCountry,
+        author_avatar_url: myProfile?.avatar_url || null,
+        is_vip: myProfile?.is_vip || false,
+        caption: finalCaption,
+        media_url: mediaUrl,
+        media_type: mediaType,
+        likes_count: 0
+      });
+      if (ins.error) throw new Error('Post could not be saved: ' + ins.error.message);
+      setCaption('');
+      setFile(null);
+      setPreviewUrl(null);
+      setOverlayText('');
+      setSelectedFilter('none');
+      setBrightness(100);
+      setSelectedMusic(null);
+      setMusicResults([]);
+      setMusicQuery('');
+      setShowEditTools(false);
+      setFeedMessage('Posted! Your post is live');
+      await fetchSocialData();
+    } catch (err) {
+      setFeedMessage(err.message);
+    }
+    setPosting(false);
   };
   const handleCreateGroup = async (e) => {
-    e.preventDefault(); setFeedMessage('');
+    e.preventDefault();
+    setFeedMessage('');
     if (!currentUser) { setFeedMessage('Please login first to create a group.'); return; }
-    const { error } = await supabase.from('groups').insert({ creator_id: currentUser.id, name: groupName, category: groupCat, description: groupDesc });
-    if (error) { setFeedMessage('Group could not be created: ' + error.message); return; }
-    setGroupName(''); setGroupDesc(''); setShowGroupForm(false); setFeedMessage(`Group "${groupName}" launched!`); fetchSocialData();
+    const res = await supabase.from('groups').insert({ creator_id: currentUser.id, name: groupName, category: groupCat, description: groupDesc });
+    if (res.error) { setFeedMessage('Group could not be created: ' + res.error.message); return; }
+    setGroupName('');
+    setGroupDesc('');
+    setShowGroupForm(false);
+    setFeedMessage('Group launched!');
+    fetchSocialData();
   };
   const handleLike = async (post) => {
     if (!currentUser) { setFeedMessage('Login to like posts.'); return; }
-    if (likingId === post.id) return; setLikingId(post.id);
-    const isLiked = likedIds.has(post.id); const oldCount = post.likes_count || 0;
-    const newLiked = new Set(likedIds); if (isLiked) newLiked.delete(post.id); else newLiked.add(post.id); setLikedIds(newLiked);
-    setPosts(prev => prev.map(p => p.id === post.id ? { ...p, likes_count: Math.max(0, oldCount + (isLiked ? -1 : 1)) } : p));
+    if (likingId === post.id) return;
+    setLikingId(post.id);
+    const isLiked = likedIds.has(post.id);
+    const oldCount = post.likes_count || 0;
+    const newLiked = new Set(likedIds);
+    if (isLiked) newLiked.delete(post.id); else newLiked.add(post.id);
+    setLikedIds(newLiked);
+    setPosts(function(prev) { return prev.map(function(p) { return p.id === post.id ? { ...p, likes_count: Math.max(0, oldCount + (isLiked ? -1 : 1)) } : p; }); });
     try {
-      if (isLiked) { const { error } = await supabase.from('post_likes').delete().eq('post_id', post.id).eq('user_id', currentUser.id); if (error) throw error; }
-      else { const { error } = await supabase.from('post_likes').insert({ post_id: post.id, user_id: currentUser.id }); if (error) throw error; }
-      const { count } = await supabase.from('post_likes').select('*', { count: 'exact', head: true }).eq('post_id', post.id);
-      if (count !== null) { setPosts(prev => prev.map(p => p.id === post.id ? { ...p, likes_count: count } : p)); await supabase.from('posts').update({ likes_count: count }).eq('id', post.id); }
-    } catch (err) { setLikedIds(likedIds); setPosts(prev => prev.map(p => p.id === post.id ? { ...p, likes_count: oldCount } : p)); setFeedMessage('Like failed: ' + err.message); } finally { setLikingId(null); }
+      if (isLiked) {
+        const del = await supabase.from('post_likes').delete().eq('post_id', post.id).eq('user_id', currentUser.id);
+        if (del.error) throw del.error;
+      } else {
+        const ins = await supabase.from('post_likes').insert({ post_id: post.id, user_id: currentUser.id });
+        if (ins.error) throw ins.error;
+      }
+      const res = await supabase.from('post_likes').select('*', { count: 'exact', head: true }).eq('post_id', post.id);
+      if (res.count !== null) {
+        setPosts(function(prev) { return prev.map(function(p) { return p.id === post.id ? { ...p, likes_count: res.count } : p; }); });
+        await supabase.from('posts').update({ likes_count: res.count }).eq('id', post.id);
+      }
+    } catch (err) {
+      setLikedIds(likedIds);
+      setPosts(function(prev) { return prev.map(function(p) { return p.id === post.id ? { ...p, likes_count: oldCount } : p; }); });
+      setFeedMessage('Like failed: ' + err.message);
+    }
+    setLikingId(null);
   };
-  const handleDeletePost = async (post) => { if (!confirm('Delete this post?')) return; const { error } = await supabase.from('posts').delete().eq('id', post.id); if (error) { setFeedMessage('Delete failed: ' + error.message); return; } setPosts(prev => prev.filter(p => p.id !== post.id)); setOpenMenuId(null); setFeedMessage('Post deleted.'); };
+  const handleDeletePost = async (post) => {
+    if (!confirm('Delete this post?')) return;
+    const res = await supabase.from('posts').delete().eq('id', post.id);
+    if (res.error) { setFeedMessage('Delete failed: ' + res.error.message); return; }
+    setPosts(function(prev) { return prev.filter(function(p) { return p.id !== post.id; }); });
+    setOpenMenuId(null);
+    setFeedMessage('Post deleted.');
+  };
   const handleSavePost = async (post) => {
     if (!currentUser) { setFeedMessage('Login to save posts.'); return; }
-    const isSaved = savedIds.has(post.id); const newSaved = new Set(savedIds);
-    if (isSaved) { newSaved.delete(post.id); await supabase.from('saved_posts').delete().eq('post_id', post.id).eq('user_id', currentUser.id); setFeedMessage('Removed from saved.'); }
-    else { newSaved.add(post.id); const { error } = await supabase.from('saved_posts').insert({ post_id: post.id, user_id: currentUser.id }); if (error) { setFeedMessage('Save failed: ' + error.message); return; } setFeedMessage('Saved! Find it in your Saved Posts.'); }
-    setSavedIds(newSaved); setOpenMenuId(null);
+    const isSaved = savedIds.has(post.id);
+    const newSaved = new Set(savedIds);
+    if (isSaved) {
+      newSaved.delete(post.id);
+      await supabase.from('saved_posts').delete().eq('post_id', post.id).eq('user_id', currentUser.id);
+      setFeedMessage('Removed from saved.');
+    } else {
+      newSaved.add(post.id);
+      const res = await supabase.from('saved_posts').insert({ post_id: post.id, user_id: currentUser.id });
+      if (res.error) { setFeedMessage('Save failed: ' + res.error.message); return; }
+      setFeedMessage('Saved! Find it in your Saved Posts.');
+    }
+    setSavedIds(newSaved);
+    setOpenMenuId(null);
   };
   const handleReportPost = async (post) => {
     if (!currentUser) { setFeedMessage('Login to report.'); return; }
-    const { error } = await supabase.from('post_reports').insert({ post_id: post.id, reporter_id: currentUser.id, reason: reportReason });
-    if (error) { setFeedMessage('Report failed: ' + error.message); return; }
-    setShowReportFor(null); setOpenMenuId(null); setFeedMessage('Thanks. We have received your report. Our team will review it.');
-  
-      else { const { error } = await supabase.from('post_likes').insert({ post_id: post.id, user_id: currentUser.id }); if (error) throw error; }
-      const { count } = await supabase.from('post_likes').select('*', { count: 'exact', head: true }).eq('post_id', post.id);
-      if (count !== null) { setPosts(prev => prev.map(p => p.id === post.id ? { ...p, likes_count: count } : p)); await supabase.from('posts').update({ likes_count: count }).eq('id', post.id); }
-    } catch (err) { setLikedIds(likedIds); setPosts(prev => prev.map(p => p.id === post.id ? { ...p, likes_count: oldCount } : p)); setFeedMessage('Like failed: ' + err.message); } finally { setLikingId(null); }
-  };
-  const handleDeletePost = async (post) => { if (!confirm('Delete this post?')) return; const { error } = await supabase.from('posts').delete().eq('id', post.id); if (error) { setFeedMessage('Delete failed: ' + error.message); return; } setPosts(prev => prev.filter(p => p.id !== post.id)); setOpenMenuId(null); setFeedMessage('Post deleted.'); };
-  const handleSavePost = async (post) => {
-    if (!currentUser) { setFeedMessage('Login to save posts.'); return; }
-    const isSaved = savedIds.has(post.id); const newSaved = new Set(savedIds);
-    if (isSaved) { newSaved.delete(post.id); await supabase.from('saved_posts').delete().eq('post_id', post.id).eq('user_id', currentUser.id); setFeedMessage('Removed from saved.'); }
-    else { newSaved.add(post.id); const { error } = await supabase.from('saved_posts').insert({ post_id: post.id, user_id: currentUser.id }); if (error) { setFeedMessage('Save failed: ' + error.message); return; } setFeedMessage('Saved! Find it in your Saved Posts.'); }
-    setSavedIds(newSaved); setOpenMenuId(null);
-  };
-  const handleReportPost = async (post) => {
-    if (!currentUser) { setFeedMessage('Login to report.'); return; }
-    const { error } = await supabase.from('post_reports').insert({ post_id: post.id, reporter_id: currentUser.id, reason: reportReason });
-    if (error) { setFeedMessage('Report failed: ' + error.message); return; }
-    setShowReportFor(null); setOpenMenuId(null); setFeedMessage('Thanks. We have received your report. Our team will review it.');
+    const res = await supabase.from('post_reports').insert({ post_id: post.id, reporter_id: currentUser.id, reason: reportReason });
+    if (res.error) { setFeedMessage('Report failed: ' + res.error.message); return; }
+    setShowReportFor(null);
+    setOpenMenuId(null);
+    setFeedMessage('Thanks. We have received your report.');
   };
   return (
-    <div className="space-y-4">
+        <div className="space-y-4">
       <div className="flex gap-2 bg-[#10101e] p-1 rounded-2xl border border-amber-500/20">
         <button onClick={() => setSubTab('feed')} className={`flex-1 py-2 rounded-xl text-xs font-extrabold ${subTab === 'feed' ? 'zenith-gold' : 'text-slate-400'}`}>Global Feed</button>
         <button onClick={() => setSubTab('groups')} className={`flex-1 py-2 rounded-xl text-xs font-extrabold ${subTab === 'groups' ? 'zenith-gold' : 'text-slate-400'}`}>Groups & Pages</button>
@@ -265,16 +418,16 @@ export default function SocialHub({ currentUser, myProfile, requireVip, onOpenPr
       {feedMessage && <div className="bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-3 rounded-xl">{feedMessage}</div>}
       {subTab === 'feed' && (<>
         <form onSubmit={handleCreatePost} className="zenith-card rounded-2xl p-3.5 space-y-2.5">
-          <textarea rows="2" placeholder="Share a status, dating vibe, or upload photo/video... Add REAL music 🎵" value={caption} onChange={(e) => setCaption(e.target.value)} className="w-full bg-[#06060c] border border-slate-800 rounded-xl p-2.5 text-xs focus:outline-none focus:border-amber-500" />
+          <textarea rows="2" placeholder="Share a status, dating vibe, or upload photo/video..." value={caption} onChange={(e) => setCaption(e.target.value)} className="w-full bg-[#06060c] border border-slate-800 rounded-xl p-2.5 text-xs focus:outline-none focus:border-amber-500" />
           {showEmojiFor==='post' && <div className="flex gap-1 flex-wrap bg-[#121224] rounded-xl p-2">{EMOJIS.map(em=>(<button key={em} type="button" onClick={()=>setCaption(c=>c+em)} className="text-xl">{em}</button>))}</div>}
-          <button type="button" onClick={()=>setShowEmojiFor(showEmojiFor==='post'?null:'post')} className="text-xs bg-[#121224] border border-slate-700 px-3 py-1.5 rounded-full">😀 Add Emoji</button>
+          <button type="button" onClick={()=>setShowEmojiFor(showEmojiFor==='post'?null:'post')} className="text-xs bg-[#121224] border border-slate-700 px-3 py-1.5 rounded-full">Add Emoji</button>
           {selectedMusic && <div className="flex items-center gap-2 bg-purple-600/20 border border-purple-500/30 rounded-xl p-2"><img src={selectedMusic.artwork} className="w-10 h-10 rounded-lg" /><div className="flex-1"><p className="text-xs font-bold">{selectedMusic.trackName}</p><p className="text-[10px] text-slate-400">{selectedMusic.artistName}</p></div><button type="button" onClick={() => setSelectedMusic(null)} className="text-xs bg-red-500 px-2 py-1 rounded-lg font-bold">Remove</button></div>}
           {previewUrl && (<div className="relative">
             {file?.type.startsWith('video') ? (<video src={previewUrl} controls className="w-full max-h-96 rounded-xl bg-black object-contain" style={{ filter: `${getFilterCss(selectedFilter)} brightness(${brightness}%)` }} />) : (<img src={previewUrl} alt="Preview" className="w-full max-h-96 rounded-xl bg-black object-contain" style={{ filter: `${getFilterCss(selectedFilter)} brightness(${brightness}%)` }} />)}
-            {overlayText && <div className={`absolute inset-0 flex justify-center pointer-events-none ${getTextPositionClass(textPosition)}`}><span className={`${textSize} text-center px-4 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]`} style={{ color: textColor, fontWeight: textBold ? 900 : 400 }}>{overlayText}</span></div>}
+            {overlayText && <div className={`absolute inset-0 flex justify-center pointer-events-none ${getTextPositionClass(textPosition)}`}><span className={`${textSize} text-center px-4`} style={{ color: textColor, fontWeight: textBold ? 900 : 400 }}>{overlayText}</span></div>}
             <button type="button" onClick={() => { setFile(null); setPreviewUrl(null); setShowEditTools(false); }} className="absolute top-2 right-2 bg-black/70 text-white rounded-full p-1.5"><X className="w-4 h-4" /></button>
           </div>)}
-                    {showEditTools && (<div className="bg-[#06060c] border border-amber-500/30 rounded-2xl p-3 space-y-3">
+          {showEditTools && (<div className="bg-[#06060c] border border-amber-500/30 rounded-2xl p-3 space-y-3">
             <p className="text-xs font-black text-amber-400">ZENITH CREATOR STUDIO — Edit, Filter, REAL Music</p>
             <div className="flex gap-1.5 overflow-x-auto pb-1">{FILTERS.map(f => (<button key={f.id} type="button" onClick={() => setSelectedFilter(f.id)} className={`shrink-0 px-3 py-1.5 rounded-full text-[10px] font-bold border ${selectedFilter===f.id ? 'bg-amber-400 text-black border-amber-400' : 'border-slate-700 text-slate-300'}`}>{f.name}</button>))}</div>
             <div><label className="text-[10px] text-slate-400 font-bold">Brightness: {brightness}%</label><input type="range" min="50" max="150" value={brightness} onChange={(e)=>setBrightness(Number(e.target.value))} className="w-full accent-amber-400" /></div>
@@ -288,7 +441,7 @@ export default function SocialHub({ currentUser, myProfile, requireVip, onOpenPr
               <p className="text-[11px] font-bold text-purple-300">Search REAL Music — By Title, Artist OR Genre</p>
               <div className="flex gap-1 overflow-x-auto pb-1">{MUSIC_GENRES.map(g=>(<button key={g} type="button" onClick={()=>setMusicGenre(g)} className={`shrink-0 px-3 py-1 rounded-full text-[10px] font-bold ${musicGenre===g?'bg-purple-600':'bg-slate-700'}`}>{g}</button>))}</div>
               <div className="flex gap-2"><input value={musicQuery} onChange={(e)=>setMusicQuery(e.target.value)} onKeyDown={(e)=>{ if(e.key==='Enter'){ e.preventDefault(); searchRealMusic(); } }} placeholder="Search artist or song... e.g. Burna Boy" className="flex-1 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2 text-xs" /><button type="button" onClick={searchRealMusic} disabled={searchingMusic} className="bg-purple-600 px-3 rounded-xl text-xs font-bold">{searchingMusic ? '...' : 'Search'}</button></div>
-              <div className="space-y-1.5 max-h-72 overflow-y-auto">{musicResults.map(t => (<div key={t.id} className={`flex items-center gap-2 p-2 rounded-xl ${selectedMusic?.id===t.id ? 'bg-purple-600' : 'bg-[#06060c]'}`}><img src={t.artwork} className="w-10 h-10 rounded-lg" /><div className="flex-1 min-w-0"><p className="text-xs font-bold truncate">{t.trackName}</p><p className="text-[10px] text-slate-400 truncate">{t.artistName} • {t.genre||''}</p></div><button type="button" onClick={()=>playPreview(t)} className="bg-white/20 p-2 rounded-full">{playingPreviewId===t.id ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}</button><button type="button" onClick={()=>{ setSelectedMusic(t); setShowMusicPicker(false); if(audioRef.current) audioRef.current.pause(); setPlayingPreviewId(null); }} className="bg-amber-400 text-black px-2 py-1.5 rounded-lg text-[10px] font-black">Use Song</button></div>))}</div>
+              <div className="space-y-1.5 max-h-72 overflow-y-auto">{musicResults.map(t => (<div key={t.id} className={`flex items-center gap-2 p-2 rounded-xl ${selectedMusic?.id===t.id ? 'bg-purple-600' : 'bg-[#06060c]'}`}><img src={t.artwork} className="w-10 h-10 rounded-lg" /><div className="flex-1 min-w-0"><p className="text-xs font-bold truncate">{t.trackName}</p><p className="text-[10px] text-slate-400 truncate">{t.artistName}</p></div><button type="button" onClick={()=>playPreview(t)} className="bg-white/20 p-2 rounded-full">{playingPreviewId===t.id ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}</button><button type="button" onClick={()=>{ setSelectedMusic(t); setShowMusicPicker(false); if(audioRef.current) audioRef.current.pause(); setPlayingPreviewId(null); }} className="bg-amber-400 text-black px-2 py-1.5 rounded-lg text-[10px] font-black">Use Song</button></div>))}</div>
               {musicResults.length===0 && !searchingMusic && <p className="text-[10px] text-slate-500">Try: Asake, Burna Boy, Gospel — or tap a Genre above + Search</p>}
               <audio ref={audioRef} controls className="w-full h-8" />
             </div>)}
@@ -314,14 +467,14 @@ export default function SocialHub({ currentUser, myProfile, requireVip, onOpenPr
           )}
           {!currentUser && <p className="text-[11px] text-slate-400">You must be logged in to post. Your post will appear instantly after login.</p>}
         </form>
-                <div className="space-y-3">
-          {posts.length === 0 && <p className="text-center text-xs text-slate-400 py-6">No posts yet—be the first to post on Zenith Live!</p>}
+                                                    <div className="space-y-3">
+          {posts.length === 0 && <p className="text-center text-xs text-slate-400 py-6">No posts yet - be the first to post on Zenith Live!</p>}
           {posts.map((p) => { const { meta, text } = parsePostMeta(p.caption); const song = meta.music; return (
             <div key={p.id} className="zenith-card rounded-2xl p-3.5 space-y-2.5 relative">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <button onClick={() => openUserProfile(p)} className="relative shrink-0"><span className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center font-black text-amber-400 text-xs border-2 border-amber-400">{(p.author_name || 'Z')[0]}</span></button>
-                  <div><button onClick={() => openUserProfile(p)} className="font-bold text-xs flex items-center gap-1">{p.author_name} {p.is_vip && <Crown className="w-3.5 h-3.5 text-amber-400" />} <span className="text-[9px] text-emerald-400 font-bold">● Online</span></button><p className="text-[10px] text-slate-400">{p.author_country} • {new Date(p.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}{p.is_edited ? ' • Edited' : ''}{p.is_hidden ? ' • Hidden (only you)' : ''}</p></div>
+                  <div><button onClick={() => openUserProfile(p)} className="font-bold text-xs flex items-center gap-1">{p.author_name} {p.is_vip && <Crown className="w-3.5 h-3.5 text-amber-400" />} <span className="text-[9px] text-emerald-400 font-bold">Online</span></button><p className="text-[10px] text-slate-400">{p.author_country} • {new Date(p.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}{p.is_edited ? ' • Edited' : ''}{p.is_hidden ? ' • Hidden (only you)' : ''}</p></div>
                 </div>
                 <div className="relative"><button onClick={() => setOpenMenuId(openMenuId === p.id ? null : p.id)} className="p-1.5 rounded-full hover:bg-white/10"><MoreHorizontal className="w-4 h-4 text-slate-300" /></button>
                   {openMenuId === p.id && (<div className="absolute right-0 top-8 z-20 w-44 bg-[#1a1a2e] border border-slate-700 rounded-xl shadow-xl overflow-hidden">{p.user_id === currentUser?.id ? (<><button onClick={() => { setEditingPostId(p.id); setEditingPostText(text); setOpenMenuId(null); }} className="w-full text-left px-3 py-2.5 text-xs">Edit Post</button><button onClick={() => { toggleHidePost(p); setOpenMenuId(null); }} className="w-full text-left px-3 py-2.5 text-xs">{p.is_hidden ? 'Unhide Post' : 'Hide Post'}</button><button onClick={() => handleDeletePost(p)} className="w-full text-left px-3 py-2.5 text-xs text-red-400">Delete Post</button></>) : (<><button onClick={() => handleSavePost(p)} className="w-full text-left px-3 py-2.5 text-xs">{savedIds.has(p.id) ? 'Unsave Post' : 'Save Post'}</button><button onClick={() => { toggleFollow(p.user_id); setOpenMenuId(null); }} className="w-full text-left px-3 py-2.5 text-xs">{followingIds.includes(p.user_id) ? 'Unfollow' : 'Follow'}</button><button onClick={() => { setShowReportFor(p.id); setOpenMenuId(null); }} className="w-full text-left px-3 py-2.5 text-xs">Report Post</button></>)}<button onClick={() => setOpenMenuId(null)} className="w-full text-left px-3 py-2.5 text-xs text-slate-400 border-t border-slate-700">Cancel</button></div>)}
