@@ -319,25 +319,7 @@ export default function SocialHub({ currentUser, myProfile, requireVip, onOpenPr
                 {p.user_id!==currentUser?.id && <button onClick={()=>toggleFollow(p.user_id)} className="text-[11px] font-bold text-purple-300">{followingIds.includes(p.user_id)?'✓ Following — Unfollow':'＋ Follow'}</button>}
                 {savedIds.has(p.id) && <span className="text-[10px] text-amber-400 flex items-center gap-1"><Bookmark className="w-3 h-3 fill-amber-400" /> Saved</span>}
               </div>
-              {showCommentsFor===p.id && (
-                <div className="mt-2 space-y-2 border-t border-white/10 pt-3">
-                  {(commentsMap[p.id]||[]).filter(c=>!c.parent_id).map(c=>(
-                    <div key={c.id} className="bg-white/5 rounded-lg p-2 text-sm">
-                      <span className="text-[10px] opacity-60">{c.is_edited?'Edited • ':''}{new Date(c.created_at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span></div>
-                      <p className="text-xs mt-1">{c.content}</p>
-                      <div className="flex gap-3 text-[11px] mt-1 text-amber-300"><button onClick={()=>setReplyTo(c)}>Reply</button><button onClick={()=>{ setEditingCommentId(c.id); setCommentText(c.content); }}>Edit</button><button onClick={()=>deleteComment(p.id,c.id)} className="text-red-400">Delete</button></div>
-                      {(commentsMap[p.id]||[]).filter(r=>r.parent_id===c.id).map(r=>(
-                        <div key={r.id} className="ml-4 mt-2 bg-black/30 rounded p-2"><b className="text-xs">{r.user_name}:</b> <span className="text-xs">{r.content}</span><div className="flex gap-2 text-[10px] mt-1"><button onClick={()=>{ setEditingCommentId(r.id); setCommentText(r.content); }} className="text-amber-300">Edit</button><button onClick={()=>deleteComment(p.id,r.id)} className="text-red-400">Delete</button></div></div>
-                      ))}
-                    </div>
-                  ))}
-                  {(commentsMap[p.id]||[]).length===0 && <p className="text-[11px] text-slate-400">No comments yet — be the first!</p>}
-                  <div className="flex gap-2"><input value={commentText} onChange={e=>setCommentText(e.target.value)} onKeyDown={e=>{ if(e.key==='Enter'){ e.preventDefault(); sendComment(p.id); } }} placeholder={editingCommentId?'Edit your comment...':replyTo?`Reply to ${replyTo.user_name}...`:'Write a comment...'} className="flex-1 bg-white/10 rounded-full px-3 py-2 text-xs outline-none" /><button onClick={()=>sendComment(p.id)} className="bg-[#F5C518] text-black px-4 rounded-full text-xs font-bold">{editingCommentId?'Save':'Send'}</button></div>
-                  {(replyTo||editingCommentId) && <button onClick={()=>{ setReplyTo(null); setEditingCommentId(null); setCommentText(""); }} className="text-[11px] text-slate-400">✕ Cancel {replyTo?'reply':'edit'}</button>}
-                </div>
-              )}
-            </div>
-          ); })}
+              {
         </div>
         {fullscreenImg && (<div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4" onClick={() => setFullscreenImg(null)}><button className="absolute top-4 right-4 bg-white/10 p-2 rounded-full"><X className="w-5 h-5 text-white" /></button><img src={fullscreenImg} alt="Full" className="max-w-full max-h-full object-contain rounded-xl" onClick={(e) => e.stopPropagation()} /><p className="absolute bottom-4 text-xs text-slate-400">Tap outside to close • Pinch to zoom</p></div>)}
       </>)}
