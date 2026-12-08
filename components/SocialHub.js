@@ -276,7 +276,11 @@ export default function SocialHub({ currentUser, myProfile, requireVip, onOpenPr
       const finalCaption = `ZENITH_META:${JSON.stringify(meta)}|CAPTION:${caption}`;
       const { error: insertError } = await supabase.from('posts').insert({ user_id: currentUser.id, author_name: authorName, author_country: authorCountry, author_avatar_url: myProfile?.avatar_url || null, is_vip: myProfile?.is_vip || false, caption: finalCaption, media_url: mediaUrl, media_type: mediaType, likes_count: 0 });
       if (insertError) throw new Error('Post could not be saved: ' + insertError.message);
-      setCaption(''); setFile(null); setPreviewUrl(null); setOverlayText(''); setSelectedFilter('none'); setBrightness(100); setSelectedMusic(null); setMusicResults([]); setMusicQuery(''); setShowEditTools(false); setFeedMessage('Posted! Your post is live with REAL music 🎵'); await fetchSocialData();
+            setCaption(''); setFile(null); setPreviewUrl(null); setOverlayText('');
+      setSelectedFilter('none'); setBrightness(100); setSelectedMusic(null);
+      setMusicResults([]); setMusicQuery(''); setShowEditTools(false);
+      setFeedMessage('Posted! Your post is live');
+      await fetchSocialData();
     } catch (err) { setFeedMessage(err.message); } finally { setPosting(false); }
   };
   const handleCreateGroup = async (e) => {
