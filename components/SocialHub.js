@@ -236,68 +236,7 @@ export default function SocialHub({ currentUser, myProfile, requireVip, onOpenPr
     const { error } = await supabase.from('post_reports').insert({ post_id: post.id, reporter_id: currentUser.id, reason: reportReason });
     if (error) { setFeedMessage('Report failed: ' + error.message); return; }
     setShowReportFor(null); setOpenMenuId(null); setFeedMessage('Thanks. We have received your report. Our team will review it.');
-  };
-  return (
-    <div className="space-y-4">
-      <div className="flex gap-2 bg-[#10101e] p-1 rounded-2xl border border-amber-500/20">
-        <button onClick={() => setSubTab('feed')} className={`flex-1 py-2 rounded-xl text-xs font-extrabold ${subTab === 'feed' ? 'zenith-gold' : 'text-slate-400'}`}>Global Feed</button>
-        <button onClick={() => setSubTab('groups')} className={`flex-1 py-2 rounded-xl text-xs font-extrabold ${subTab === 'groups' ? 'zenith-gold' : 'text-slate-400'}`}>Groups & Pages</button>
-      </div>
-      {feedMessage && <div className="bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-3 rounded-xl">{feedMessage}</div>}
-      {subTab === 'feed' && (<>
-        <form onSubmit={handleCreatePost} className="zenith-card rounded-2xl p-3.5 space-y-2.5">
-          <textarea rows="2" placeholder="Share a status, dating vibe, or upload photo/video... Add REAL music 🎵" value={caption} onChange={(e) => setCaption(e.target.value)} className="w-full bg-[#06060c] border border-slate-800 rounded-xl p-2.5 text-xs focus:outline-none focus:border-amber-500" />
-          {showEmojiFor==='post' && <div className="flex gap-1 flex-wrap bg-[#121224] rounded-xl p-2">{EMOJIS.map(em=>(<button key={em} type="button" onClick={()=>setCaption(c=>c+em)} className="text-xl">{em}</button>))}</div>}
-          <button type="button" onClick={()=>setShowEmojiFor(showEmojiFor==='post'?null:'post')} className="text-xs bg-[#121224] border border-slate-700 px-3 py-1.5 rounded-full">😀 Add Emoji</button>
-          {selectedMusic && <div className="flex items-center gap-2 bg-purple-600/20 border border-purple-500/30 rounded-xl p-2"><img src={selectedMusic.artwork} className="w-10 h-10 rounded-lg" /><div className="flex-1"><p className="text-xs font-bold">{selectedMusic.trackName}</p><p className="text-[10px] text-slate-400">{selectedMusic.artistName}</p></div><button type="button" onClick={() => setSelectedMusic(null)} className="text-xs bg-red-500 px-2 py-1 rounded-lg font-bold">Remove</button></div>}
-          {previewUrl && (<div className="relative">
-            {file?.type.startsWith('video') ? (<video src={previewUrl} controls className="w-full max-h-96 rounded-xl bg-black object-contain" style={{ filter: `${getFilterCss(selectedFilter)} brightness(${brightness}%)` }} />) : (<img src={previewUrl} alt="Preview" className="w-full max-h-96 rounded-xl bg-black object-contain" style={{ filter: `${getFilterCss(selectedFilter)} brightness(${brightness}%)` }} />)}
-            {overlayText && <div className={`absolute inset-0 flex justify-center pointer-events-none ${getTextPositionClass(textPosition)}`}><span className={`${textSize} text-center px-4 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]`} style={{ color: textColor, fontWeight: textBold ? 900 : 400 }}>{overlayText}</span></div>}
-            <button type="button" onClick={() => { setFile(null); setPreviewUrl(null); setShowEditTools(false); }} className="absolute top-2 right-2 bg-black/70 text-white rounded-full p-1.5"><X className="w-4 h-4" /></button>
-          </div>)}
-                                              const handleCreatePost = async (e) => {
-    e.preventDefault(); setFeedMessage('');
-    if (!currentUser) { setFeedMessage('Please Sign Up / Login first to post.'); return; }
-    if (!caption.trim() && !file) { setFeedMessage('Write something or add a photo/video first.'); return; }
-    setPosting(true);
-    try {
-      let mediaUrl = null; let mediaType = 'text';
-      if (file) {
-        if (file.size > 50 * 1024 * 1024) throw new Error('File too large. Max 50MB for photo/video.');
-        const ext = file.name.split('.').pop(); const filePath = `${currentUser.id}/${Date.now()}.${ext}`;
-        const { error: upErr } = await supabase.storage.from('zenith-media').upload(filePath, file);
-        if (upErr) throw new Error('Upload failed: ' + upErr.message);
-        const { data: urlData } = supabase.storage.from('zenith-media').getPublicUrl(filePath);
-        mediaUrl = urlData.publicUrl; mediaType = file.type.startsWith('video') ? 'video' : 'image';
-      }
-      const authorName = myProfile?.full_name || currentUser.user_metadata?.full_name || currentUser.email?.split('@')[0] || 'Zenith Member';
-      const authorCountry = myProfile?.country || currentUser.user_metadata?.country || 'Global';
-      const meta = { filter: selectedFilter, brightness, overlayText, textColor, textBold, textSize, textPosition, music: selectedMusic };
-      const finalCaption = `ZENITH_META:${JSON.stringify(meta)}|CAPTION:${caption}`;
-      const { error: insertError } = await supabase.from('posts').insert({ user_id: currentUser.id, author_name: authorName, author_country: authorCountry, author_avatar_url: myProfile?.avatar_url || null, is_vip: myProfile?.is_vip || false, caption: finalCaption, media_url: mediaUrl, media_type: mediaType, likes_count: 0 });
-      if (insertError) throw new Error('Post could not be saved: ' + insertError.message);
-            setCaption(''); setFile(null); setPreviewUrl(null); setOverlayText('');
-      setSelectedFilter('none'); setBrightness(100); setSelectedMusic(null);
-      setMusicResults([]); setMusicQuery(''); setShowEditTools(false);
-      setFeedMessage('Posted! Your post is live');
-      await fetchSocialData();
-    } catch (err) { setFeedMessage(err.message); } finally { setPosting(false); }
-  };
-  const handleCreateGroup = async (e) => {
-    e.preventDefault(); setFeedMessage('');
-    if (!currentUser) { setFeedMessage('Please login first to create a group.'); return; }
-    const { error } = await supabase.from('groups').insert({ creator_id: currentUser.id, name: groupName, category: groupCat, description: groupDesc });
-    if (error) { setFeedMessage('Group could not be created: ' + error.message); return; }
-    setGroupName(''); setGroupDesc(''); setShowGroupForm(false); setFeedMessage(`Group "${groupName}" launched!`); fetchSocialData();
-  };
-  const handleLike = async (post) => {
-    if (!currentUser) { setFeedMessage('Login to like posts.'); return; }
-    if (likingId === post.id) return; setLikingId(post.id);
-    const isLiked = likedIds.has(post.id); const oldCount = post.likes_count || 0;
-    const newLiked = new Set(likedIds); if (isLiked) newLiked.delete(post.id); else newLiked.add(post.id); setLikedIds(newLiked);
-    setPosts(prev => prev.map(p => p.id === post.id ? { ...p, likes_count: Math.max(0, oldCount + (isLiked ? -1 : 1)) } : p));
-    try {
-      if (isLiked) { const { error } = await supabase.from('post_likes').delete().eq('post_id', post.id).eq('user_id', currentUser.id); if (error) throw error; }
+  
       else { const { error } = await supabase.from('post_likes').insert({ post_id: post.id, user_id: currentUser.id }); if (error) throw error; }
       const { count } = await supabase.from('post_likes').select('*', { count: 'exact', head: true }).eq('post_id', post.id);
       if (count !== null) { setPosts(prev => prev.map(p => p.id === post.id ? { ...p, likes_count: count } : p)); await supabase.from('posts').update({ likes_count: count }).eq('id', post.id); }
