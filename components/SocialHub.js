@@ -72,7 +72,8 @@ export default function SocialHub(props) {
   const [feedMessage, setFeedMessage] = useState('');
   const [likedIds, setLikedIds] = useState(new Set());
   const [savedIds, setSavedIds] = useState(new Set());
-  const [openMenuId, setOpenMenuId] = useState(null);
+  const [openMenuId, setOpenMenuId] = useState(null):
+  const [openCommentMenuId, setOpenCommentMenuId] = useState(null);
   const [showReportFor, setShowReportFor] = useState(null);
   const [reportReason, setReportReason] = useState('Spam');
   const [fullscreenImg, setFullscreenImg] = useState(null);
@@ -132,7 +133,11 @@ export default function SocialHub(props) {
     if (!confirm('Delete this comment?')) return;
     await supabase.from('post_comments').delete().eq('id', commentId);
     setCommentsMap(function(m) { return { ...m, [postId]: (m[postId] || []).filter(function(c) { return c.id !== commentId; }) }; });
-  }
+}
+  const toggleHideComment = async (postId, c) => {
+  const { error } = await supabase.from('post_comments').update({ is_hidden: !c.is_hidden }).eq('id', c.id);
+  if (!error) loadComments(postId);
+};
   async function toggleFollow(targetId) {
     if (!currentUser) { alert('Login to follow'); return; }
     if (currentUser.id === targetId) return;
@@ -493,16 +498,33 @@ export default function SocialHub(props) {
               </div>
               {showCommentsFor===p.id && (
                 <div className="mt-2 space-y-2 border-t border-white/10 pt-3">
-                  {(commentsMap[p.id]||[]).filter(c=>!c.parent_id).map(c=>(
-                    <div key={c.id} className="bg-white/5 rounded-lg p-2 text-sm">
-                      <div className="flex justify-between"><b className="text-xs">{c.user_name}</b><span className="text-[10px] opacity-60">{c.is_edited?'Edited • ':''}{new Date(c.created_at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span></div>
-                      <p className="text-xs mt-1">{c.content}</p>
-                      <div className="flex gap-3 text-[11px] mt-1 text-amber-300"><button onClick={()=>setReplyTo(c)}>Reply</button><button onClick={()=>{ setEditingCommentId(c.id); setCommentText(c.content); }}>Edit</button><button onClick={()=>deleteComment(p.id,c.id)} className="text-red-400">Delete</button></div>
-                      {(commentsMap[p.id]||[]).filter(r=>r.parent_id===c.id).map(r=>(
-                        <div key={r.id} className="ml-4 mt-2 bg-black/30 rounded p-2"><b className="text-xs">{r.user_name}:</b> <span className="text-xs">{r.content}</span></div>
-                      ))}
-                    </div>
-                  ))}
+                  {(commentsMap[p.id]||[]).filter(c=>!c.is_hidden || c.user_id===currentUser?.id).filter(c=>!c.parent_id).map(c=>(
+  <div key={c.id} className="bg-white/5 rounded-lg p-2 text-sm relative">
+    <div className="flex justify-between items-start">
+      <div className="flex items-center gap-2">
+        <span className="w-6 h-6 rounded-full bg-slate-700 flex items-center justify-center text-[10px] font-black text-amber-400">{(c.user_name||'Z')[0]}</span>
+        <div><b className="text-xs">{c.user_name}</b><p className="text-[10px] opacity-60">{c.is_edited?'Edited • ':''}{c.is_hidden?'(Hidden) • ':''}{new Date(c.created_at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</p></div>
+      </div>
+      <div className="relative">
+        <button onClick={()=>setOpenCommentMenuId(openCommentMenuId===c.id?null:c.id)} className="p-1 rounded-full hover:bg-white/10 text-lg leading-none">⋯</button>
+        {openCommentMenuId===c.id && (
+          <div className="absolute right-0 top-6 z-20 w-36 bg-[#1a1a2e] border border-slate-700 rounded-xl shadow-xl overflow-hidden">
+            <button onClick={()=>{setReplyTo(c); setOpenCommentMenuId(null);}} className="w-full text-left px-3 py-2 text-xs">↩ Reply</button>
+            {c.user_id===currentUser?.id && <button onClick={()=>{setEditingCommentId(c.id); setCommentText(c.content); setOpenCommentMenuId(null);}} className="w-full text-left px-3 py-2 text-xs">✏️ Edit</button>}
+            {c.user_id===currentUser?.id && <button onClick={()=>{toggleHideComment(p.id,c); setOpenCommentMenuId(null);}} className="w-full text-left px-3 py-2 text-xs">{c.is_hidden?'👁 Unhide':'🙈 Hide'}</button>}
+            <button onClick={()=>{deleteComment(p.id,c.id); setOpenCommentMenuId(null);}} className="w-full text-left px-3 py-2 text-xs text-red-400">🗑 Delete</button>
+            <button onClick={()=>setOpenCommentMenuId(null)} className="w-full text-left px-3 py-2 text-xs text-slate-400 border-t border-slate-700">Cancel</button>
+          </div>
+        )}
+      </div>
+    </div>
+    <p className="text-xs mt-1">{c.content}</p>
+    <div className="flex gap-3 text-[11px] mt-1 text-amber-300"><button onClick={()=>setReplyTo(c)}>Reply</button></div>
+    {(commentsMap[p.id]||[]).filter(r=>r.parent_id===c.id).map(r=>(
+      <div key={r.id} className="ml-4 mt-2 bg-black/30 rounded p-2"><b className="text-xs">{r.user_name}:</b> <span className="text-xs">{r.content}</span></div>
+    ))}
+  </div>
+))}
                   {(commentsMap[p.id]||[]).length===0 && <p className="text-[11px] text-slate-400">No comments yet — be the first!</p>}
                   <div className="flex gap-2"><input value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder={replyTo?`Reply to ${replyTo.user_name}...`:'Write a comment...'} className="flex-1 bg-white/10 rounded-full px-3 py-2 text-xs outline-none" /><button onClick={()=>sendComment(p.id)} className="bg-[#F5C518] text-black px-4 rounded-full text-xs font-bold">Send</button></div>
                 </div>
