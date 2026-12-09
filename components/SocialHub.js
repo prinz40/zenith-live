@@ -105,7 +105,7 @@ export default function SocialHub(props) {
     const res = await supabase.from('post_comments').select('*').eq('post_id', postId).order('created_at', { ascending: true });
     setCommentsMap(function(m) { return { ...m, [postId]: res.data || [] }; });
   }
-  async function sendComment(postId) {
+    async function sendComment(postId) {
     if (!commentText.trim()) return;
     if (!currentUser) { alert('Login to comment'); return; }
     if (editingCommentId) {
@@ -114,6 +114,22 @@ export default function SocialHub(props) {
       setCommentText("");
       loadComments(postId);
       return;
+    }
+    const res = await supabase.from('post_comments').insert({
+      post_id: postId,
+      user_id: currentUser.id,
+      user_name: myProfile?.full_name || 'Member',
+      user_avatar: myProfile?.avatar_url || '',
+      content: commentText,
+      parent_id: replyTo?.id || null
+    }).select().single();
+    if (res.error) { setFeedMessage('Comment failed: ' + res.error.message); return; }
+    if (res.data) {
+      setCommentsMap(function(m) { return { ...m, [postId]: [...(m[postId] || []), res.data] }; });
+    }
+    setCommentText("");
+    setReplyTo(null);
+    loadComments(postId);
     }
     const res = await supabase.from('post_comments').insert({
       post_id: postId,
@@ -545,7 +561,7 @@ export default function SocialHub(props) {
         <div className="fixed inset-0 z-50 bg-[#06060c] overflow-y-auto max-w-md mx-auto">
           <div className="sticky top-0 z-10 flex justify-between p-3 bg-[#06060c]/95"><button onClick={() => setViewingProfile(null)} className="text-amber-400 font-bold text-sm">Back to Feed</button><button onClick={() => setShowAvatarZoom(true)} className="text-xs bg-amber-400 text-black px-3 py-1 rounded-full font-extrabold">View Photo</button></div>
           <div className="pt-4 px-4 pb-10">
-            <h2 className="text-xl font-black text-amber-400">{viewingProfile.name}</h2>
+            {viewingProfile.id !== currentUser?.id && (<><div className="flex gap-2 mt-2"><button onClick={() => { if (onOpenChat) onOpenChat(viewingProfile); setViewingProfile(null); }} className="flex-1 bg-amber-400 text-black py-2.5 rounded-full font-extrabold text-xs">Message FREE</button><button onClick={() => toggleFollow(viewingProfile.id)} className="flex-1 border border-amber-400 text-amber-400 py-2.5 rounded-full font-extrabold text-xs">{followingIds.includes(viewingProfile.id) ? 'Following' : 'Follow'}</button></div></>)}
             <p className="text-xs text-slate-400">{viewingProfile.country} • {viewingProfile.is_online ? 'Online' : 'Offline'}</p>
             <div className="flex gap-2 mt-4"><button onClick={() => { if (onStartCall) onStartCall(viewingProfile, 'voice'); }} className="flex-1 bg-emerald-500 text-white py-2.5 rounded-full font-extrabold text-xs">Voice Call (VIP)</button><button onClick={() => { if (onStartCall) onStartCall(viewingProfile, 'video'); }} className="flex-1 bg-blue-600 text-white py-2.5 rounded-full font-extrabold text-xs">Video Call (VIP)</button></div>
             <div className="flex gap-2 mt-2"><button onClick={() => { if (onOpenChat) onOpenChat(viewingProfile); setViewingProfile(null); }} className="flex-1 bg-amber-400 text-black py-2.5 rounded-full font-extrabold text-xs">Message FREE</button><button onClick={() => toggleFollow(viewingProfile.id)} className="flex-1 border border-amber-400 text-amber-400 py-2.5 rounded-full font-extrabold text-xs">{followingIds.includes(viewingProfile.id) ? 'Following' : 'Follow'}</button></div>
