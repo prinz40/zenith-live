@@ -72,7 +72,7 @@ export default function SocialHub(props) {
   const [feedMessage, setFeedMessage] = useState('');
   const [likedIds, setLikedIds] = useState(new Set());
   const [savedIds, setSavedIds] = useState(new Set());
-  const [openMenuId, setOpenMenuId] = useState(null):
+  const [openMenuId, setOpenMenuId] = useState(null);
   const [openCommentMenuId, setOpenCommentMenuId] = useState(null);
   const [showReportFor, setShowReportFor] = useState(null);
   const [reportReason, setReportReason] = useState('Spam');
