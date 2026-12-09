@@ -529,7 +529,7 @@ export default function SocialHub(props) {
   </div>
 ))}
                   {(commentsMap[p.id]||[]).length===0 && <p className="text-[11px] text-slate-400">No comments yet — be the first!</p>}
-                  <div className="flex gap-2"><input value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder={replyTo?`Reply to ${replyTo.user_name}...`:'Write a comment...'} className="flex-1 bg-white/10 rounded-full px-3 py-2 text-xs outline-none" /><button onClick={()=>sendComment(p.id)} className="bg-[#F5C518] text-black px-4 rounded-full text-xs font-bold">Send</button></div>
+                  <div className="flex gap-2"><input value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder={replyTo ? `Reply to ${replyTo.user_name}` : "Write a comment..."} className="flex-1 bg-slate-700/50 px-3 py-2 text-xs outline-none" /><button onClick={(e)=>{e.preventDefault(); alert('BTN CLICKED: '+commentText); sendComment(p.id)}} className="bg-[#F5C518] text-black px-4 rounded-full text-xs font-bold">Send</button></div>
                 </div>
               )}
             </div>
