@@ -106,30 +106,17 @@ export default function SocialHub(props) {
     setCommentsMap(function(m) { return { ...m, [postId]: res.data || [] }; });
   }
     async function sendComment(postId) {
-    if (!commentText.trim()) return;
-    if (!currentUser) { alert('Login to comment'); return; }
-    if (editingCommentId) {
-      await supabase.from('post_comments').update({ content: commentText, is_edited: true }).eq('id', editingCommentId);
-      setEditingCommentId(null);
-      setCommentText("");
-      loadComments(postId);
-      return;
-    }
-    const res = await supabase.from('post_comments').insert({
-      post_id: postId,
-      user_id: currentUser.id,
-      user_name: myProfile?.full_name || 'Member',
-      user_avatar: myProfile?.avatar_url || '',
-      content: commentText,
-      parent_id: replyTo?.id || null
-    }).select().single();
-    if (res.error) { setFeedMessage('Comment failed: ' + res.error.message); return; }
-    if (res.data) {
-      setCommentsMap(function(m) { return { ...m, [postId]: [...(m[postId] || []), res.data] }; });
-    }
-    setCommentText("");
-    setReplyTo(null);
-    loadComments(postId);
+alert('START user='+(currentUser?currentUser.id:'NO USER')+' text='+commentText);
+if (!commentText.trim()) { alert('STOP: EMPTY'); return; }
+if (!currentUser) { alert('STOP: NO USER - LOGIN NEEDED'); return; }
+if (editingCommentId) { alert('STOP: EDITING MODE id='+editingCommentId); return; }
+const res = await supabase.from('post_comments').insert({ post_id: postId, user_id: currentUser.id, user_name: myProfile?.full_name || 'Member', user_avatar: myProfile?.avatar_url || '', content: commentText, parent_id: replyTo?.id || null }).select().single();
+alert('INSERT DONE error='+(res.error?res.error.message:'none'));
+if (res.error) { setFeedMessage('Comment failed: ' + res.error.message); return; }
+setCommentsMap(function(m) { return { ...m, [postId]: [...(m[postId] || []), res.data] }; });
+setCommentText("");
+setReplyTo(null);
+loadComments(postId);
     }
     
   async function deleteComment(postId, commentId) {
