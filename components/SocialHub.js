@@ -131,20 +131,7 @@ export default function SocialHub(props) {
     setReplyTo(null);
     loadComments(postId);
     }
-    const res = await supabase.from('post_comments').insert({
-      post_id: postId,
-      user_id: currentUser.id,
-      user_name: myProfile?.full_name || 'Member',
-      user_avatar: myProfile?.avatar_url || '',
-      content: commentText,
-      parent_id: replyTo?.id || null
-    }).select().single();
-    if (res.data) {
-      setCommentsMap(function(m) { return { ...m, [postId]: [...(m[postId] || []), res.data] }; });
-    }
-    setCommentText("");
-    setReplyTo(null);
-  }
+    
   async function deleteComment(postId, commentId) {
     if (!confirm('Delete this comment?')) return;
     await supabase.from('post_comments').delete().eq('id', commentId);
