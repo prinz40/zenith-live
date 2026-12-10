@@ -133,11 +133,7 @@ async function shareCommentText(c){ try { await navigator.share({text: c.content
 async function likeComment(postId, c) {
   const key = c.id;
   const already = (likedComments || {})[key];
-  setLikedComments(function(m){ return { ...m, [key]: !already }; });
-  setCommentsMap(function(m){ return { ...m, [postId]: (m[postId] || []).map(function(x){ return x.id === c.id ? { ...x, likes_count: (x.likes_count || 0) + (already ? -1 : 1) } : x; }); });
-}
-async function reactComment(postId, c, emoji) {
-  setCommentsMap(function(m){ return { ...m, [postId]: (m[postId] || []).map(function(x){ return x.id === c.id ? { ...x, my_reaction: emoji } : x; }); });
+  setLikedComments({ ...likedComments, [key]: !already });
   setOpenCommentMenuId(null);
 }
 async function reportComment(c, toAdmin) {
