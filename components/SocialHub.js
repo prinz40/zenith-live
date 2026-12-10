@@ -52,6 +52,7 @@ export default function SocialHub(props) {
   const [posts, setPosts] = useState([]);
   const [commentsMap, setCommentsMap] = useState({});
   const [showCommentsFor, setShowCommentsFor] = useState(null);
+  const [likedComments, setLikedComments] = useState({});
   const [commentText, setCommentText] = useState("");
   const [replyTo, setReplyTo] = useState(null);
   const [followingIds, setFollowingIds] = useState([]);
@@ -127,12 +128,42 @@ loadComments(postId);
     await supabase.from('post_comments').delete().eq('id', commentId);
     setCommentsMap(function(m) { return { ...m, [postId]: (m[postId] || []).filter(function(c) { return c.id !== commentId; }) }; });
 }
+async function copyCommentText(c){ try { await navigator.clipboard.writeText(c.content); } catch(e) { setOpenCommentMenuId(null); } setOpenCommentMenuId(null); }
+async function shareCommentText(c){ try { await navigator.share({text: c.content}); } catch(e) { copyCommentText(c); } setOpenCommentMenuId(null); }
+async function likeComment(postId, c) {
+  const key = c.id;
+  const already = (likedComments || {})[key];
+  setLikedComments(function(m){ return { ...m, [key]: !already }; });
+  setCommentsMap(function(m){ return { ...m, [postId]: (m[postId] || []).map(function(x){ return x.id === c.id ? { ...x, likes_count: (x.likes_count || 0) + (already ? -1 : 1) } : x; }); });
+}
+async function reactComment(postId, c, emoji) {
+  setCommentsMap(function(m){ return { ...m, [postId]: (m[postId] || []).map(function(x){ return x.id === c.id ? { ...x, my_reaction: emoji } : x; }); });
+  setOpenCommentMenuId(null);
+}
+async function reportComment(c, toAdmin) {
+  const reason = prompt(toAdmin ? 'Report to admin - why?' : 'Report comment - why?');
+  if (!reason) return;
+  await supabase.from('comment_reports').insert({ comment_id: c.id, reported_by: currentUser?.id, reason: reason, to_admin: toAdmin ? true : false });
+  setOpenCommentMenuId(null);
+  alert(toAdmin ? 'Reported to admin' : 'Comment reported');
+}
+async function viewEditHistory(c) {
+  setOpenCommentMenuId(null);
+  if (c.edit_history && c.edit_history.length > 0) {
+    alert('Edit History:\n' + c.edit_history.map(function(h){ return h.old + ' -> ' + h.new + ' (' + h.at + ')'; }).join('\n'));
+  } else {
+    alert('No edit history yet. Original: ' + c.content);
+  }
+}  
+                                                                                                                                                                }
   const toggleHideComment = async (postId, c) => {
-  const { error } = await supabase.from('post_comments').update({ is_hidden: !c.is_hidden }).eq('id', c.id);
-  if (!error) loadComments(postId);
+  const newHidden = !c.is_hidden;
+  setCommentsMap(function(m) { return { ...m, [postId]: (m[postId] || []).map(function(x) { return x.id === c.id ? { ...x, is_hidden: newHidden } : x; }); }; });
+  const {error} = await supabase.from('post_comments').update({is_hidden: newHidden}).eq('id', c.id);
+  if (error) loadComments(postId);
 };
-  async function toggleFollow(targetId) {
-    if (!currentUser) { alert('Login to follow'); return; }
+async function toggleFollow(targetId) {
+  if (!currentUser) return;
     if (currentUser.id === targetId) return;
     const isFollowing = followingIds.includes(targetId);
     if (isFollowing) {
@@ -444,9 +475,10 @@ loadComments(postId);
               <audio ref={audioRef} controls className="w-full h-8" />
             </div>)}
           </div>)}
-          <input ref={galleryRef} type="file" accept="image/*" onChange={handleFilePick} className="hidden" />
-          <input ref={videoRef2} type="file" accept="video/*" onChange={handleFilePick} className="hidden" />
-          <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={handleFilePick} className="hidden" />
+        <input ref={galleryRef} type="file" accept="image/*,video/*" multiple onChange={handleFilePick} className="hidden" />  
+          
+<input ref={videoRef} type="file" accept="video/*" onChange={handleFilePick} className="hidden" />
+<input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={handleFilePick} className="hidden" />
           <div className="flex items-center justify-between gap-2">
             <button type="button" onClick={() => setShowMediaPicker(!showMediaPicker)} className="flex items-center gap-1.5 text-xs text-amber-400 font-bold bg-[#06060c] px-3 py-2 rounded-xl border border-amber-500/30"><ImageIcon className="w-3.5 h-3.5" /> {file ? 'Change Photo / Video' : 'Photo / Video'}</button>
             <button type="button" onClick={()=>setShowEditTools(!showEditTools)} className="flex items-center gap-1 text-xs font-bold bg-[#121224] border border-slate-700 px-3 py-2 rounded-xl"><SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" /> Edit</button>
@@ -501,14 +533,23 @@ loadComments(postId);
       <div className="relative">
         <button onClick={()=>setOpenCommentMenuId(openCommentMenuId===c.id?null:c.id)} className="p-1 rounded-full hover:bg-white/10 text-lg leading-none">⋯</button>
         {openCommentMenuId===c.id && (
-          <div className="absolute right-0 top-6 z-20 w-36 bg-[#1a1a2e] border border-slate-700 rounded-xl shadow-xl overflow-hidden">
-            <button onClick={()=>{setReplyTo(c); setOpenCommentMenuId(null);}} className="w-full text-left px-3 py-2 text-xs">↩ Reply</button>
-            {c.user_id===currentUser?.id && <button onClick={()=>{setEditingCommentId(c.id); setCommentText(c.content); setOpenCommentMenuId(null);}} className="w-full text-left px-3 py-2 text-xs">✏️ Edit</button>}
-            {c.user_id===currentUser?.id && <button onClick={()=>{toggleHideComment(p.id,c); setOpenCommentMenuId(null);}} className="w-full text-left px-3 py-2 text-xs">{c.is_hidden?'👁 Unhide':'🙈 Hide'}</button>}
-            <button onClick={()=>{deleteComment(p.id,c.id); setOpenCommentMenuId(null);}} className="w-full text-left px-3 py-2 text-xs text-red-400">🗑 Delete</button>
-            <button onClick={()=>setOpenCommentMenuId(null)} className="w-full text-left px-3 py-2 text-xs text-slate-400 border-t border-slate-700">Cancel</button>
-          </div>
-        )}
+  <div style={{background:'#fff',border:'1px solid #ddd',borderRadius:12,padding:8,position:'absolute',right:0,top:24,zIndex:50,minWidth:220,boxShadow:'0 4px 16px rgba(0,0,0,0.2)'}}>
+    <div style={{display:'flex',gap:6,justifyContent:'space-between',fontSize:20,padding:'4px 4px 8px',borderBottom:'1px solid #eee'}}>
+      {['👍','❤️','🥰','😆','😮','😢','😡'].map(function(e){ return <span key={e} onClick={function(){ reactComment(p.id, c, e); }} style={{cursor:'pointer'}}>{e}</span>; })}
+    </div>
+    <div onClick={function(){ setReplyTo(c); setOpenCommentMenuId(null); }} style={{padding:'8px 6px',cursor:'pointer'}}>↩️ Reply</div>
+    <div onClick={function(){ likeComment(p.id, c); }} style={{padding:'8px 6px',cursor:'pointer'}}>👍 Like {c.likes_count ? '('+c.likes_count+')' : ''} {c.my_reaction ? c.my_reaction : ''}</div>
+    <div onClick={function(){ copyCommentText(c); }} style={{padding:'8px 6px',cursor:'pointer'}}>📋 Copy</div>
+    <div onClick={function(){ shareCommentText(c); }} style={{padding:'8px 6px',cursor:'pointer'}}>↗️ Share</div>
+    <div onClick={function(){ viewEditHistory(c); }} style={{padding:'8px 6px',cursor:'pointer'}}>🕒 View edit history</div>
+    {c.user_id===currentUser?.id && <div onClick={function(){ setEditingCommentId(c.id); setEditingText(c.content); setOpenCommentMenuId(null); }} style={{padding:'8px 6px',cursor:'pointer'}}>✏️ Edit</div>}
+    <div onClick={function(){ toggleHideComment(p.id, c); setOpenCommentMenuId(null); }} style={{padding:'8px 6px',cursor:'pointer'}}>🙈 {c.is_hidden ? 'Unhide' : 'Hide'}</div>
+    <div onClick={function(){ reportComment(c, false); }} style={{padding:'8px 6px',cursor:'pointer'}}>🚩 Report comment</div>
+    <div onClick={function(){ reportComment(c, true); }} style={{padding:'8px 6px',cursor:'pointer'}}>🛡️ Report to admin</div>
+    {c.user_id===currentUser?.id && <div onClick={function(){ deleteComment(p.id, c.id); setOpenCommentMenuId(null); }} style={{padding:'8px 6px',cursor:'pointer',color:'red'}}>🗑️ Delete</div>}
+    <div onClick={function(){ setOpenCommentMenuId(null); }} style={{padding:'8px 6px',cursor:'pointer',textAlign:'center',borderTop:'1px solid #eee'}}>Cancel</div>
+  </div>
+)}
       </div>
     </div>
     <p className="text-xs mt-1">{c.content}</p>
