@@ -123,11 +123,12 @@ setCommentText("");
 setReplyTo(null);
 loadComments(postId);
     }
-  async function deleteComment(postId, commentId) {
-    if (!confirm('Delete this comment?')) return;
-    await supabase.from('post_comments').delete().eq('id', commentId);
-    setCommentsMap(function(m) { return { ...m, [postId]: (m[postId] || []).filter(function(c) { return c.id !== commentId; }) }; });
-}
+async function deleteComment(postId, commentId) {
+  if (!confirm('Delete this comment?')) return;
+  await supabase.from('comments').delete().eq('id', commentId);
+  loadComments(postId);
+}  
+
 async function copyCommentText(c){ try { await navigator.clipboard.writeText(c.content); } catch(e) { setOpenCommentMenuId(null); } setOpenCommentMenuId(null); }
 async function shareCommentText(c){ try { await navigator.share({text: c.content}); } catch(e) { copyCommentText(c); } setOpenCommentMenuId(null); }
 async function likeComment(postId, c) {
@@ -136,6 +137,10 @@ async function likeComment(postId, c) {
   setLikedComments({ ...likedComments, [key]: !already });
   setOpenCommentMenuId(null);
 }
+  async function reactComment(postId, c, emoji) {
+  setOpenCommentMenuId(null);
+  alert('Reacted ' + emoji);
+  }
 async function reportComment(c, toAdmin) {
   const reason = prompt(toAdmin ? 'Report to admin - why?' : 'Report comment - why?');
   if (!reason) return;
@@ -151,13 +156,13 @@ async function viewEditHistory(c) {
     alert('No edit history yet. Original: ' + c.content);
   }
 }  
-                                                                                                                                                                }
-  const toggleHideComment = async (postId, c) => {
+                                                                                                                                                                
+const toggleHideComment = async (postId, c) => {
   const newHidden = !c.is_hidden;
-  setCommentsMap(function(m) { return { ...m, [postId]: (m[postId] || []).map(function(x) { return x.id === c.id ? { ...x, is_hidden: newHidden } : x; }); }; });
-  const {error} = await supabase.from('post_comments').update({is_hidden: newHidden}).eq('id', c.id);
+  const { error } = await supabase.from('comments').update({ is_hidden: newHidden }).eq('id', c.id);
   if (error) loadComments(postId);
-};
+  setOpenCommentMenuId(null);
+};  
 async function toggleFollow(targetId) {
   if (!currentUser) return;
     if (currentUser.id === targetId) return;
