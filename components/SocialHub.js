@@ -476,10 +476,10 @@ async function toggleFollow(targetId) {
               <audio ref={audioRef} controls className="w-full h-8" />
             </div>)}
           </div>)}
-        <input ref={galleryRef} type="file" accept="image/*,video/*" multiple onChange={handleFilePick} className="hidden" />  
+        id="galleryInput" type="file" accept="image/*,video/*" multiple onChange={handleFilePick} className="hidden" />  
           
-<input ref={videoRef} type="file" accept="video/*" onChange={handleFilePick} className="hidden" />
-<input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={handleFilePick} className="hidden" />
+<input id="videoInput" type="file" accept="video/*" ...
+<input id="cameraInput" type="file" accept="image/*" capture="environment" onChange={handleFilePick} className="hidden" />
           <div className="flex items-center justify-between gap-2">
             <button type="button" onClick={() => setShowMediaPicker(!showMediaPicker)} className="flex items-center gap-1.5 text-xs text-amber-400 font-bold bg-[#06060c] px-3 py-2 rounded-xl border border-amber-500/30"><ImageIcon className="w-3.5 h-3.5" /> {file ? 'Change Photo / Video' : 'Photo / Video'}</button>
             <button type="button" onClick={()=>setShowEditTools(!showEditTools)} className="flex items-center gap-1 text-xs font-bold bg-[#121224] border border-slate-700 px-3 py-2 rounded-xl"><SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" /> Edit</button>
@@ -489,9 +489,9 @@ async function toggleFollow(targetId) {
             <div className="bg-[#06060c] border border-amber-500/20 rounded-2xl p-3 space-y-2">
               <p className="text-[11px] font-bold text-slate-300">Choose where to pick from:</p>
               <div className="grid grid-cols-3 gap-2">
-                <button type="button" onClick={() => galleryRef.current?.click()} className="bg-[#121224] border border-slate-700 rounded-xl py-3 flex flex-col items-center gap-1"><Images className="w-5 h-5 text-amber-400" /><span className="text-[10px] font-bold">Gallery</span></button>
-                <button type="button" onClick={() => videoRef.current?.click()} className="bg-[#121224] border border-slate-700 rounded-xl py-3 flex flex-col items-center gap-1"><VideoIcon className="w-5 h-5 text-purple-400" /><span className="text-[10px] font-bold">Video</span></button>
-                <button type="button" onClick={() => cameraRef.current?.click()} className="bg-[#121224] border border-slate-700 rounded-xl py-3 flex flex-col items-center gap-1"><Camera className="w-5 h-5 text-emerald-400" /><span className="text-[10px] font-bold">Camera</span></button>
+                <button type="button" onClick={() => document.getElementById('galleryInput')?.click() className="bg-[#121224] border border-slate-700 rounded-xl py-3 flex flex-col items-center gap-1"><Images className="w-5 h-5 text-amber-400" /><span className="text-[10px] font-bold">Gallery</span></button>
+                <button type="button" onClick={() => document.getElementById('videoInput')?.click()} className="bg-[#121224] border border-slate-700 rounded-xl py-3 flex flex-col items-center gap-1"><VideoIcon className="w-5 h-5 text-purple-400" /><span className="text-[10px] font-bold">Video</span></button>
+                <button type="button"  onClick={() =>document.getElementById('cameraInput')?.click() className="bg-[#121224] border border-slate-700 rounded-xl py-3 flex flex-col items-center gap-1"><Camera className="w-5 h-5 text-emerald-400" /><span className="text-[10px] font-bold">Camera</span></button>
               </div>
               <button type="button" onClick={() => setShowMediaPicker(false)} className="w-full text-[10px] text-slate-400">Close Picker</button>
             </div>
