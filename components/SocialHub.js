@@ -490,7 +490,7 @@ async function toggleFollow(targetId) {
               <p className="text-[11px] font-bold text-slate-300">Choose where to pick from:</p>
               <div className="grid grid-cols-3 gap-2">
                 <button type="button" onClick={() => galleryRef.current?.click()} className="bg-[#121224] border border-slate-700 rounded-xl py-3 flex flex-col items-center gap-1"><Images className="w-5 h-5 text-amber-400" /><span className="text-[10px] font-bold">Gallery</span></button>
-                <button type="button" onClick={() => videoRef2.current?.click()} className="bg-[#121224] border border-slate-700 rounded-xl py-3 flex flex-col items-center gap-1"><VideoIcon className="w-5 h-5 text-purple-400" /><span className="text-[10px] font-bold">Video</span></button>
+                <button type="button" onClick={() => videoRef.current?.click()} className="bg-[#121224] border border-slate-700 rounded-xl py-3 flex flex-col items-center gap-1"><VideoIcon className="w-5 h-5 text-purple-400" /><span className="text-[10px] font-bold">Video</span></button>
                 <button type="button" onClick={() => cameraRef.current?.click()} className="bg-[#121224] border border-slate-700 rounded-xl py-3 flex flex-col items-center gap-1"><Camera className="w-5 h-5 text-emerald-400" /><span className="text-[10px] font-bold">Camera</span></button>
               </div>
               <button type="button" onClick={() => setShowMediaPicker(false)} className="w-full text-[10px] text-slate-400">Close Picker</button>
