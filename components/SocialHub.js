@@ -476,9 +476,9 @@ async function toggleFollow(targetId) {
               <audio ref={audioRef} controls className="w-full h-8" />
             </div>)}
           </div>)}
-        id="galleryInput" type="file" accept="image/*,video/*" multiple onChange={handleFilePick} className="hidden" />  
+        <input id="galleryInput" type="file" accept="image/*,video/*" multiple onChange={handleFilePick} className="hidden" /> 
           
-<input id="videoInput" type="file" accept="video/*" ...
+<input id="videoInput" type="file" accept="video/*" onChange={handleFilePick} className="hidden" />
 <input id="cameraInput" type="file" accept="image/*" capture="environment" onChange={handleFilePick} className="hidden" />
           <div className="flex items-center justify-between gap-2">
             <button type="button" onClick={() => setShowMediaPicker(!showMediaPicker)} className="flex items-center gap-1.5 text-xs text-amber-400 font-bold bg-[#06060c] px-3 py-2 rounded-xl border border-amber-500/30"><ImageIcon className="w-3.5 h-3.5" /> {file ? 'Change Photo / Video' : 'Photo / Video'}</button>
