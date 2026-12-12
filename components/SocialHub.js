@@ -532,29 +532,57 @@ async function toggleFollow(targetId) {
         <div><b className="text-xs">{c.user_name}</b><p className="text-[10px] opacity-60">{c.is_edited?'Edited • ':''}{c.is_hidden?'(Hidden) • ':''}{new Date(c.created_at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</p></div>
       </div>
       <div className="relative">
-        <button onClick={()=>setOpenCommentMenuId(openCommentMenuId===c.id?null:c.id)} className="p-1 rounded-full hover:bg-white/10 text-lg leading-none">⋯</button>
-        {openCommentMenuId===c.id && (
-  <div style={{background:'#fff',border:'1px solid #ddd',borderRadius:12,padding:8,position:'absolute',right:0,top:24,zIndex:50,minWidth:220,boxShadow:'0 4px 16px rgba(0,0,0,0.2)'}}>
-    <div style={{display:'flex',gap:6,justifyContent:'space-between',fontSize:20,padding:'4px 4px 8px',borderBottom:'1px solid #eee'}}>
-      {['👍','❤️','🥰','😆','😮','😢','😡'].map(function(e){ return <span key={e} onClick={function(){ reactComment(p.id, c, e); }} style={{cursor:'pointer'}}>{e}</span>; })}
-    </div>
-    <div onClick={function(){ setReplyTo(c); setOpenCommentMenuId(null); }} style={{padding:'8px 6px',cursor:'pointer'}}>↩️ Reply</div>
-    <div onClick={function(){ likeComment(p.id, c); }} style={{padding:'8px 6px',cursor:'pointer'}}>👍 Like {c.likes_count ? '('+c.likes_count+')' : ''} {c.my_reaction ? c.my_reaction : ''}</div>
-    <div onClick={function(){ copyCommentText(c); }} style={{padding:'8px 6px',cursor:'pointer'}}>📋 Copy</div>
-    <div onClick={function(){ shareCommentText(c); }} style={{padding:'8px 6px',cursor:'pointer'}}>↗️ Share</div>
-    <div onClick={function(){ viewEditHistory(c); }} style={{padding:'8px 6px',cursor:'pointer'}}>🕒 View edit history</div>
-    {c.user_id===currentUser?.id && <div onClick={function(){ setEditingCommentId(c.id); setEditingText(c.content); setOpenCommentMenuId(null); }} style={{padding:'8px 6px',cursor:'pointer'}}>✏️ Edit</div>}
-    <div onClick={function(){ toggleHideComment(p.id, c); setOpenCommentMenuId(null); }} style={{padding:'8px 6px',cursor:'pointer'}}>🙈 {c.is_hidden ? 'Unhide' : 'Hide'}</div>
-    <div onClick={function(){ reportComment(c, false); }} style={{padding:'8px 6px',cursor:'pointer'}}>🚩 Report comment</div>
-    <div onClick={function(){ reportComment(c, true); }} style={{padding:'8px 6px',cursor:'pointer'}}>🛡️ Report to admin</div>
-    {c.user_id===currentUser?.id && <div onClick={function(){ deleteComment(p.id, c.id); setOpenCommentMenuId(null); }} style={{padding:'8px 6px',cursor:'pointer',color:'red'}}>🗑️ Delete</div>}
-    <div onClick={function(){ setOpenCommentMenuId(null); }} style={{padding:'8px 6px',cursor:'pointer',textAlign:'center',borderTop:'1px solid #eee'}}>Cancel</div>
-  </div>
+<button onClick={()=>setOpenCommentMenuId(c.id===openCommentMenuId?null:c.id)} className="p-1 rounded-full hover:bg-white/10 text-lg leading-none">...</button>
+{openCommentMenuId===c.id && (
+<div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60" onClick={()=>setOpenCommentMenuId(null)}>
+<div className="w-full max-w-[500px] bg-[#1c1c1e] rounded-t-2xl p-4 pb-6 max-h-[80vh] overflow-y-auto" onClick={(e)=>e.stopPropagation()}>
+
+<div className="flex items-center justify-between mb-2">
+<span className="font-bold text-white">Options</span>
+<button onClick={()=>setOpenCommentMenuId(null)} className="w-8 h-8 rounded-full bg-white/10 text-white text-lg leading-none">✕</button>
+</div>
+
+<div className="mb-3">
+<p className="text-[11px] opacity-60 mb-2">React to this comment</p>
+<div className="flex justify-between text-[28px] px-1">
+{['👍','❤️','🥰','😂','😮','😢','😡'].map((e)=>(
+<span key={e} onClick={()=>{reactComment(p.id,c.id,e); setOpenCommentMenuId(null);}} style={{cursor:'pointer'}}>{e}</span>
+))}
+</div>
+</div>
+
+<button onClick={()=>{setReplyTo(c); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-white border-t border-white/10">↩️ <span>Reply</span></button>
+
+<button onClick={()=>{likeComment(p.id,c.id); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-white border-t border-white/10">👍 <span>{likedComments.has(c.id)?'Unlike':'Like'}</span></button>
+
+<button onClick={()=>{copyCommentText(c); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-white border-t border-white/10">📋 <span>Copy</span></button>
+
+<button onClick={()=>{shareComment(c); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-white border-t border-white/10">↗️ <span>Share</span></button>
+
+<button onClick={()=>{viewEditHistory(c); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-white border-t border-white/10">🕘 <span>View edit history</span></button>
+
+<button onClick={()=>{toggleHideComment(p.id,c.id); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-white border-t border-white/10">👁️‍🗨️ <span>{c.is_hidden?'Unhide':'Hide'}</span></button>
+
+{c.user_id===currentUser?.id && (
+<button onClick={()=>{setEditingCommentId(c.id); setEditingText(c.content); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-white border-t border-white/10">✏️ <span>Edit</span></button>
 )}
-      </div>
-    </div>
+
+<button onClick={()=>{reportComment(c,false); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-white border-t border-white/10">🚩 <span>Report comment</span></button>
+
+<button onClick={()=>{reportComment(c,true); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-white border-t border-white/10">🛡️ <span>Report comment to admins</span></button>
+
+{c.user_id===currentUser?.id && (
+<button onClick={()=>{deleteComment(p.id,c.id); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-red-400 border-t border-white/10">🗑️ <span>Delete</span></button>
+)}
+
+<button onClick={()=>setOpenCommentMenuId(null)} className="w-full py-3 text-center text-white font-bold border-t border-white/10 mt-1">Cancel</button>
+
+</div>
+</div>
+)}
+</div>
     <p className="text-xs mt-1">{c.content}</p>
-    <div className="flex gap-3 text-[11px] mt-1 text-amber-300"><button onClick={()=>setReplyTo(c)}>Reply</button></div>
+    <div className="flex gap-3 text-[11px] mt-1"><span className="opacity-60">{new Date(c.created_at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span><button onClick={()=>likeComment(p.id,c.id)} className={likedComments.has(c.id)?"font-bold text-blue-400":"font-bold"}>{likedComments.has(c.id)?'Unlike':'Like'}</button><button onClick={()=>setReplyTo(c)} className="font-bold">Reply</button>{c.likes_count? <span>👍 {c.likes_count}</span>:null}</div>
     {(commentsMap[p.id]||[]).filter(r=>r.parent_id===c.id).map(r=>(
       <div key={r.id} className="ml-4 mt-2 bg-black/30 rounded p-2"><b className="text-xs">{r.user_name}:</b> <span className="text-xs">{r.content}</span></div>
     ))}
