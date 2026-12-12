@@ -580,7 +580,6 @@ async function toggleFollow(targetId) {
 </div>
 </div>
 )}
-</div>
     <p className="text-xs mt-1">{c.content}</p>
     <div className="flex gap-3 text-[11px] mt-1"><span className="opacity-60">{new Date(c.created_at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span><button onClick={()=>likeComment(p.id,c.id)} className={likedComments.has(c.id)?"font-bold text-blue-400":"font-bold"}>{likedComments.has(c.id)?'Unlike':'Like'}</button><button onClick={()=>setReplyTo(c)} className="font-bold">Reply</button>{c.likes_count? <span>👍 {c.likes_count}</span>:null}</div>
     {(commentsMap[p.id]||[]).filter(r=>r.parent_id===c.id).map(r=>(
