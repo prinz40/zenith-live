@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { supabase } from '../supabaseClient';
+import { supabase } from '../lib/supabase';
 import {
   Home, Search, Users, MessageCircle, Bell, Plus, X,
   Heart, MessageSquare, Share2, MoreHorizontal, Image as ImageIcon,
