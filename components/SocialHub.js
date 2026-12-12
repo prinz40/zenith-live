@@ -591,7 +591,6 @@ async function toggleFollow(targetId) {
                   <div className="flex gap-2"><input value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder={replyTo ? `Reply to ${replyTo.user_name}` : "Write a comment..."} className="flex-1 bg-slate-700/50 px-3 py-2 text-xs outline-none" /><button onClick={(e)=>{e.preventDefault(); sendComment(p.id)}} className="bg-[#F5C518] text-black px-4 rounded-full text-xs font-bold">Send</button></div>
                 </div>
               </div>
-              </div>
           ); })}
         </div>
         {fullscreenImg && (<div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4" onClick={() => setFullscreenImg(null)}><button className="absolute top-4 right-4 bg-white/10 p-2 rounded-full"><X className="w-5 h-5 text-white" /></button><img src={fullscreenImg} alt="Full" className="max-w-full max-h-full object-contain rounded-xl" /><p className="absolute bottom-4 text-xs text-slate-400">Tap outside to close</p></div>)}
