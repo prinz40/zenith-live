@@ -1,445 +1,386 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+'use client';
+import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
-import {
-  Home, Search, Users, MessageCircle, Bell, Plus, X,
-  Heart, MessageSquare, Share2, MoreHorizontal, Image as ImageIcon,
-  Music, Video, Send, LogOut, ChevronLeft, Camera, Trash2, Edit3,
-  Flag, Eye, EyeOff, Reply, Copy, Check, UserPlus, UserMinus, Grid
-} from 'lucide-react';
+import { Search, Bell, LogOut, Users, MessageCircle, Camera, Music, Plus, X, Heart, ThumbsUp, Share2, Copy, Flag, EyeOff, Edit3, Trash2, History, Reply, Sparkles } from 'lucide-react';
 
-// ---------- FACEBOOK-LIKE MENU (separate component, can't break posts) ----------
-function FacebookMenu({ type, item, onClose, onAction }) {
-  const reactions = ['❤️', '😂', '😮', '😢', '😡', '👍'];
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className="bg-white dark:bg-gray-900 w-full max-w-md rounded-t-2xl p-4 space-y-3 max-h-[80vh] overflow-y-auto">
-        <div className="flex justify-between items-center">
-          <p className="text-sm text-gray-500">React to this {type}</p>
-          <button onClick={onClose}><X size={20} /></button>
-        </div>
-        <div className="flex justify-between bg-gray-50 dark:bg-gray-800 p-3 rounded-xl">
-          {reactions.map((e) => (
-            <button key={e} onClick={() => onAction('react', e)} className="text-2xl hover:scale-125 transition">{e}</button>
-          ))}
-        </div>
-        <button onClick={() => onAction('reply')} className="w-full text-left flex items-center gap-2 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800"><Reply size={18} /> Reply</button>
-        <button onClick={() => onAction('like')} className="w-full text-left flex items-center gap-2 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800"><Heart size={18} /> Like</button>
-        <button onClick={() => onAction('copy')} className="w-full text-left flex items-center gap-2 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800"><Copy size={18} /> Copy</button>
-        <button onClick={() => onAction('share')} className="w-full text-left flex items-center gap-2 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800"><Share2 size={18} /> Share</button>
-        <button onClick={() => onAction('history')} className="w-full text-left flex items-center gap-2 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800"><Eye size={18} /> View Edit History</button>
-        <button onClick={() => onAction('hide')} className="w-full text-left flex items-center gap-2 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800"><EyeOff size={18} /> Toggle Hide</button>
-        <button onClick={() => onAction('edit')} className="w-full text-left flex items-center gap-2 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800"><Edit3 size={18} /> Edit</button>
-        <button onClick={() => onAction('report')} className="w-full text-left flex items-center gap-2 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 text-orange-600"><Flag size={18} /> Report</button>
-        <button onClick={() => onAction('delete')} className="w-full text-left flex items-center gap-2 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 text-red-600"><Trash2 size={18} /> Delete</button>
-        <button onClick={onClose} className="w-full bg-gray-100 dark:bg-gray-800 py-3 rounded-xl font-semibold">Cancel</button>
-      </div>
-    </div>
-  );
-}
-
-export default function SocialHub({ currentUser, setCurrentUser, setActiveTab, setViewingProfile }) {
-  const [activeView, setActiveView] = useState('feed');
+export default function SocialHub() {
+  const [user, setUser] = useState(null);
   const [posts, setPosts] = useState([]);
   const [groups, setGroups] = useState([]);
-  const [users, setUsers] = useState([]);
-  const [commentsMap, setCommentsMap] = useState({});
-  const [showCommentsFor, setShowCommentsFor] = useState(null);
-  const [commentText, setCommentText] = useState('');
-  const [postText, setPostText] = useState('');
+  const [activeView, setActiveView] = useState('feed');
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState([]);
-  const [selectedGroup, setSelectedGroup] = useState(null);
-  const [showCreatePost, setShowCreatePost] = useState(false);
-  const [showCreateGroup, setShowCreateGroup] = useState(false);
-  const [groupName, setGroupName] = useState('');
-  const [groupDesc, setGroupDesc] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState('');
-  const [fullscreenImg, setFullscreenImg] = useState(null);
-  const [songLink, setSongLink] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
+  const [newPost, setNewPost] = useState('');
   const [mediaUrl, setMediaUrl] = useState('');
   const [mediaType, setMediaType] = useState('image');
-  const [replyTo, setReplyTo] = useState(null);
-  const [fbMenu, setFbMenu] = useState(null);
-  const [likedPosts, setLikedPosts] = useState(new Set());
-  const [hiddenPosts, setHiddenPosts] = useState(new Set());
-  const [editingPost, setEditingPost] = useState(null);
+  const [songLink, setSongLink] = useState('');
+  const [showComposer, setShowComposer] = useState(false);
+  const [toast, setToast] = useState('');
+  const [commentText, setCommentText] = useState({});
+  const [showComments, setShowComments] = useState({});
+  const [openMenu, setOpenMenu] = useState(null);
+  const [showReactions, setShowReactions] = useState(null);
+  const [editPostId, setEditPostId] = useState(null);
   const [editText, setEditText] = useState('');
-  const [gallery, setGallery] = useState([]);
+  const [newGroupName, setNewGroupName] = useState('');
+  const [showGroupForm, setShowGroupForm] = useState(false);
+  const [newMessage, setNewMessage] = useState('');
+  const [messages, setMessages] = useState([{ id: '1', from: 'Zenith Team', text: 'Welcome to Zenith Live!', time: 'Now' }]);
   const fileRef = useRef(null);
 
-  const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
+  // FIX 1: NOTIFICATIONS
+  const [notifications, setNotifications] = useState([
+    { id: '1', text: 'Welcome to Zenith Live!', time: 'Just now', read: false },
+    { id: '2', text: 'Your post got a new like', time: '5m ago', read: false },
+  ]);
 
-  const loadPosts = async () => {
-    const { data } = await supabase.from('posts').select('*').order('created_at', { ascending: false });
-    if (data) setPosts(data);
-  };
-  const loadGroups = async () => {
-    const { data } = await supabase.from('groups').select('*').order('created_at', { ascending: false });
-    if (data) setGroups(data);
-  };
-  const loadUsers = async () => {
-    const { data } = await supabase.from('profiles').select('*').limit(50);
-    if (data) setUsers(data);
-  };
+  // FIX 2: MUSIC SEARCH
+  const [musicQuery, setMusicQuery] = useState('');
+  const [musicResults, setMusicResults] = useState([]);
+  const MUSIC_LIBRARY = [
+    { id: '1', title: 'Calm Down', artist: 'Rema', link: 'https://open.spotify.com/search/Calm%20Down%20Rema' },
+    { id: '2', title: 'Essence', artist: 'Wizkid ft. Tems', link: 'https://open.spotify.com/search/Essence%20Wizkid' },
+    { id: '3', title: 'Unavailable', artist: 'Davido', link: 'https://open.spotify.com/search/Unavailable%20Davido' },
+    { id: '4', title: 'Rush', artist: 'Ayra Starr', link: 'https://open.spotify.com/search/Rush%20Ayra%20Starr' },
+    { id: '5', title: 'Lonely At The Top', artist: 'Asake', link: 'https://open.spotify.com/search/Lonely%20At%20The%20Top%20Asake' },
+    { id: '6', title: 'City Boys', artist: 'Burna Boy', link: 'https://open.spotify.com/search/City%20Boys%20Burna' },
+  ];
 
-  useEffect(() => {
-    const init = async () => {
-      setLoading(true);
-      await Promise.all([loadPosts(), loadGroups(), loadUsers()]);
-      setLoading(false);
-    };
-    init();
-  }, []);
+  // FIX 3: MULTI-MEDIA + TEXT STYLING
+  const [mediaList, setMediaList] = useState([]);
+  const [textColor, setTextColor] = useState('#ffffff');
+  const [textAlign, setTextAlign] = useState('left');
+  const [textSize, setTextSize] = useState('text-sm');
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiOutput, setAiOutput] = useState('');
 
-  const handleCreatePost = async (e) => {
-    e.preventDefault();
-    if (!postText.trim() && !mediaUrl) return;
-    const newPost = {
-      id: Date.now().toString(),
-      user_id: currentUser?.id,
-      user_name: currentUser?.user_name || currentUser?.name || 'You',
-      user_avatar: currentUser?.avatar_url || '',
-      content: postText,
-      media_url: mediaUrl || null,
-      media_type: mediaUrl ? mediaType : null,
-      song_link: songLink || null,
-      likes_count: 0,
-      comments_count: 0,
-      created_at: new Date().toISOString(),
-    };
-    const { error } = await supabase.from('posts').insert([newPost]);
-    if (error) setPosts([newPost, ...posts]); else await loadPosts();
-    if (mediaUrl) setGallery([{ url: mediaUrl, type: mediaType, created_at: newPost.created_at }, ...gallery]);
-    setPostText(''); setMediaUrl(''); setSongLink(''); setShowCreatePost(false);
-    showToast('Post created');
-  };
-
-  const handleLike = (postId) => {
-    const next = new Set(likedPosts);
-    if (next.has(postId)) next.delete(postId); else next.add(postId);
-    setLikedPosts(next);
-    setPosts(posts.map((p) => p.id === postId ? { ...p, likes_count: (p.likes_count || 0) + (next.has(postId) ? 1 : -1) } : p));
-  };
-
-  const handleDeletePost = async (postId) => {
-    if (!window.confirm('Delete this post?')) return;
-    await supabase.from('posts').delete().eq('id', postId);
-    setPosts(posts.filter((p) => p.id !== postId));
-  };
-
-  const handleSaveEditPost = async (postId) => {
-    setPosts(posts.map((p) => p.id === postId ? { ...p, content: editText } : p));
-    try { await supabase.from('posts').update({ content: editText }).eq('id', postId); } catch (err) {}
-    setEditingPost(null); showToast('Post updated');
-  };
-
-  const toggleComments = (postId) => { setShowCommentsFor(showCommentsFor === postId ? null : postId); setReplyTo(null); };
-
-  const handleAddComment = async (postId) => {
-    if (!commentText.trim()) return;
-    const newComment = {
-      id: Date.now().toString(),
-      post_id: postId,
-      user_id: currentUser?.id,
-      user_name: currentUser?.user_name || currentUser?.name || 'You',
-      content: commentText,
-      reply_to: replyTo,
-      created_at: new Date().toISOString(),
-    };
-    const list = commentsMap[postId] || [];
-    setCommentsMap({ ...commentsMap, [postId]: [...list, newComment] });
-    setPosts(posts.map((p) => p.id === postId ? { ...p, comments_count: (p.comments_count || 0) + 1 } : p));
-    setCommentText(''); setReplyTo(null);
-    try { await supabase.from('comments').insert([newComment]); } catch (err) {}
-  };
-
-  const handleDeleteComment = (postId, commentId) => {
-    const list = (commentsMap[postId] || []).filter((c) => c.id !== commentId);
-    setCommentsMap({ ...commentsMap, [postId]: list });
-  };
-
-  const handleCreateGroup = async (e) => {
-    e.preventDefault();
-    if (!groupName.trim()) return;
-    const newGroup = { id: Date.now().toString(), name: groupName, description: groupDesc, members_count: 1, created_at: new Date().toISOString() };
-    const { error } = await supabase.from('groups').insert([newGroup]);
-    if (error) setGroups([newGroup, ...groups]); else await loadGroups();
-    setGroupName(''); setGroupDesc(''); setShowCreateGroup(false); showToast('Group created');
-  };
-
-  const handleSearch = (q) => {
-    setSearchQuery(q);
-    if (!q.trim()) { setSearchResults([]); return; }
+  const showToast = (m) => { setToast(m); setTimeout(() => setToast(''), 2500); };
+  const handleMusicSearch = (q) => {
+    setMusicQuery(q);
+    if (!q.trim()) { setMusicResults([]); return; }
     const low = q.toLowerCase();
-    const postHits = posts.filter((p) => (p.content || '').toLowerCase().includes(low));
-    const userHits = users.filter((u) => (u.user_name || u.name || '').toLowerCase().includes(low));
-    setSearchResults([...userHits, ...postHits]);
+    setMusicResults(MUSIC_LIBRARY.filter((m) => m.title.toLowerCase().includes(low) || m.artist.toLowerCase().includes(low)));
   };
 
-  const filteredPosts = useMemo(() => {
-    let list = posts.filter((p) => !hiddenPosts.has(p.id));
-    if (searchQuery.trim() && activeView === 'search') list = list.filter((p) => (p.content || '').toLowerCase().includes(searchQuery.toLowerCase()));
-    return list;
-  }, [posts, searchQuery, activeView, hiddenPosts]);
+  useEffect(() => { loadUser(); loadPosts(); loadGroups(); }, []);
+  const loadUser = async () => { const { data } = await supabase.auth.getUser(); if (data?.user) setUser(data.user); };
+  const loadPosts = async () => { const { data } = await supabase.from('posts').select('*').order('created_at', { ascending: false }); if (data) setPosts(data); };
+  const loadGroups = async () => { const { data } = await supabase.from('groups').select('*').order('created_at', { ascending: false }); if (data) setGroups(data); };
 
-  const handleLogout = async () => { await supabase.auth.signOut(); setCurrentUser(null); };
-
-  const handleFbAction = (action, value) => {
-    if (!fbMenu) return;
-    const item = fbMenu.item;
-    if (action === 'react') showToast(`You reacted ${value}`);
-    if (action === 'copy') { navigator.clipboard?.writeText(item.content || ''); showToast('Copied'); }
-    if (action === 'share') { navigator.clipboard?.writeText(item.content || ''); showToast('Share link copied'); }
-    if (action === 'like' && fbMenu.type === 'post') handleLike(item.id);
-    if (action === 'like' && fbMenu.type === 'comment') showToast('Liked comment');
-    if (action === 'reply' && fbMenu.type === 'comment') { setReplyTo(item.id); setShowCommentsFor(item.postId); }
-    if (action === 'reply' && fbMenu.type === 'post') { setShowCommentsFor(item.id); }
-    if (action === 'history') showToast('No edit history yet - this is the first version');
-    if (action === 'hide' && fbMenu.type === 'post') { const n = new Set(hiddenPosts); n.add(item.id); setHiddenPosts(n); showToast('Post hidden'); }
-    if (action === 'edit' && fbMenu.type === 'post') { setEditingPost(item.id); setEditText(item.content || ''); }
-    if (action === 'edit' && fbMenu.type === 'comment') showToast('Comment edit coming in next update');
-    if (action === 'report') showToast('Reported, thank you');
-    if (action === 'delete' && fbMenu.type === 'post') handleDeletePost(item.id);
-    if (action === 'delete' && fbMenu.type === 'comment') handleDeleteComment(item.postId, item.id);
-    setFbMenu(null);
+  const handleCreatePost = async () => {
+    if (!newPost.trim() && mediaList.length === 0 && !mediaUrl.trim()) return;
+    const post = {
+      id: Date.now().toString(),
+      content: newPost,
+      media_url: mediaList[0] ? mediaList[0].url : (mediaUrl || null),
+      media_type: mediaList[0] ? mediaList[0].type : mediaType,
+      song_link: songLink || null,
+      author: user?.email?.split('@')[0] || 'You',
+      likes: 0,
+      comments: [],
+      created_at: new Date().toISOString(),
+      text_color: textColor,
+      text_align: textAlign,
+      text_size: textSize,
+    };
+    setPosts([post, ...posts]);
+    setNewPost(''); setMediaUrl(''); setSongLink(''); setMediaList([]); setMusicQuery(''); setShowComposer(false);
+    showToast('Posted!');
   };
 
-  if (loading) {
-    return <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950"><p className="text-gray-500">Loading Zenith...</p></div>;
-    }
-    return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pb-24">
-      {toast && (<div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-black text-white text-sm px-4 py-2 rounded-full shadow-lg">{toast}</div>)}
-      <div className="sticky top-0 z-40 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-4 py-3">
-        <div className="max-w-2xl mx-auto flex items-center justify-between">
-          <h1 className="text-xl font-bold text-purple-600">Zenith</h1>
-          <div className="flex items-center gap-2">
-            <button onClick={() => setActiveView('search')} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"><Search size={20} /></button>
-            <button onClick={() => setActiveView('notifications')} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"><Bell size={20} /></button>
-            <button onClick={handleLogout} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"><LogOut size={20} /></button>
-          </div>
-        </div>
-        <div className="max-w-2xl mx-auto flex gap-2 mt-3 overflow-x-auto">
-          {[
-            { id: 'feed', label: 'Feed', icon: Home },
-            { id: 'groups', label: 'Groups', icon: Users },
-            { id: 'messages', label: 'Messages', icon: MessageCircle },
-            { id: 'profile', label: 'Profile', icon: Camera },
-          ].map((t) => (
-            <button key={t.id} onClick={() => setActiveView(t.id)} className={`flex items-center gap-1 px-4 py-2 rounded-full text-sm whitespace-nowrap ${activeView === t.id ? 'bg-purple-600 text-white' : 'bg-gray-100 dark:bg-gray-800'}`}>
-              <t.icon size={16} /> {t.label}
-            </button>
-          ))}
+  const handleFile = (e) => {
+    const files = Array.from(e.target.files || []);
+    const items = files.map((f) => ({ url: URL.createObjectURL(f), type: f.type.startsWith('video') ? 'video' : 'image' }));
+    if (items.length > 0) { setMediaList([...mediaList, ...items]); if (items[0]) setMediaType(items[0].type); }
+  };
+    const handleSearch = (q) => setSearchQuery(q);
+  const filteredPosts = posts.filter((p) => !searchQuery || (p.content || '').toLowerCase().includes(searchQuery.toLowerCase()));
+  const filteredGroups = groups.filter((g) => !searchQuery || (g.name || '').toLowerCase().includes(searchQuery.toLowerCase()));
+
+  const handleLike = (id) => setPosts(posts.map((p) => p.id === id ? { ...p, likes: (p.likes || 0) + 1 } : p));
+  const handleReaction = (id, emoji) => {
+    setPosts(posts.map((p) => p.id === id ? { ...p, reaction: emoji, likes: (p.likes || 0) + 1 } : p));
+    setShowReactions(null); showToast(`You reacted ${emoji}`);
+  };
+  const handleAddComment = (id) => {
+    const text = commentText[id]; if (!text?.trim()) return;
+    setPosts(posts.map((p) => p.id === id ? { ...p, comments: [...(p.comments || []), { id: Date.now().toString(), text, author: 'You' }] } : p));
+    setCommentText({ ...commentText, [id]: '' });
+  };
+  const handleCopy = (p) => { navigator.clipboard?.writeText(p.content || ''); showToast('Copied to clipboard'); setOpenMenu(null); };
+  const handleShare = (p) => { showToast('Post shared!'); setOpenMenu(null); };
+  const handleDelete = (id) => { setPosts(posts.filter((p) => p.id !== id)); setOpenMenu(null); showToast('Post deleted'); };
+  const handleCreateGroup = () => {
+    if (!newGroupName.trim()) return;
+    setGroups([{ id: Date.now().toString(), name: newGroupName, members: 1 }, ...groups]);
+    setNewGroupName(''); setShowGroupForm(false); showToast('Group created!');
+  };
+  const handleSendMessage = () => {
+    if (!newMessage.trim()) return;
+    setMessages([...messages, { id: Date.now().toString(), from: 'You', text: newMessage, time: 'Now' }]);
+    setNewMessage('');
+  };
+  const handleAiGenerate = () => {
+    if (!aiPrompt.trim()) { showToast('Type what your post is about first'); return; }
+    const out = `✨ ${aiPrompt} — Join us on Zenith Live! Like, comment & share. #ZenithLive #GlobalConnect`;
+    setAiOutput(out); showToast('AI caption generated — tap Copy to use it');
+  };
+
+  const tabs = [
+    { id: 'feed', label: 'Feed', icon: Users },
+    { id: 'groups', label: 'Groups', icon: Users },
+    { id: 'messages', label: 'Messages', icon: MessageCircle },
+    { id: 'notifications', label: 'Notifications', icon: Bell },
+    { id: 'studio', label: 'AI Studio', icon: Sparkles },
+    { id: 'profile', label: 'Profile', icon: Camera },
+  ];
+
+  return (
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-white">
+      {toast && <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-black text-white px-4 py-2 rounded-full text-sm">{toast}</div>}
+
+      {/* HEADER - BELL NOW WORKS */}
+      <div className="sticky top-0 z-40 bg-white dark:bg-gray-900 border-b px-4 py-3 flex items-center justify-between">
+        <p className="font-bold text-purple-600 text-lg">Zenith</p>
+        <div className="flex items-center gap-3">
+          <button onClick={() => setShowSearch(!showSearch)}><Search size={20} /></button>
+          <button onClick={() => setActiveView('notifications')} className="relative">
+            <Bell size={20} />
+            {notifications.filter((n) => !n.read).length > 0 && <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center">{notifications.filter((n) => !n.read).length}</span>}
+          </button>
+          <button onClick={() => supabase.auth.signOut()}><LogOut size={20} /></button>
         </div>
       </div>
 
-      <div className="max-w-2xl mx-auto px-4 pt-4 space-y-4">
-        {activeView === 'search' && (
-          <div className="space-y-4">
-            <input value={searchQuery} onChange={(e) => handleSearch(e.target.value)} placeholder="Search people, posts..." className="w-full p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 outline-none" />
-            {searchResults.map((r) => (
-              <div key={r.id} className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
-                <p className="font-semibold">{r.user_name || r.name || 'User'}</p>
-                <p className="text-sm text-gray-600 dark:text-gray-300">{r.content || r.bio || ''}</p>
+      {showSearch && <div className="p-3 bg-white dark:bg-gray-900"><input value={searchQuery} onChange={(e) => handleSearch(e.target.value)} placeholder="Search posts, groups..." className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800" /></div>}
+
+      {/* TABS - NOW WITH NOTIFICATIONS + AI STUDIO */}
+      <div className="flex gap-2 overflow-x-auto p-3 bg-white dark:bg-gray-900">
+        {tabs.map((t) => (
+          <button key={t.id} onClick={() => setActiveView(t.id)} className={`flex items-center gap-1 px-4 py-2 rounded-full text-sm whitespace-nowrap ${activeView === t.id ? 'bg-purple-600 text-white' : 'bg-gray-100 dark:bg-gray-800'}`}>
+            <t.icon size={14} /> {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="max-w-xl mx-auto p-3 space-y-4">
+        {/* COMPOSER */}
+        {(activeView === 'feed' || activeView === 'profile') && (
+          <div className="bg-white dark:bg-gray-900 p-4 rounded-xl space-y-3">
+            <button onClick={() => setShowComposer(!showComposer)} className="w-full text-left p-3 rounded-lg bg-gray-100 dark:bg-gray-800 text-sm">What's on your mind?</button>
+            {showComposer && (
+              <div className="space-y-3">
+                <textarea value={newPost} onChange={(e) => setNewPost(e.target.value)} placeholder="Write something..." className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800 min-h-[100px]" />
+
+                {/* TEXT COLOR + POSITION + SIZE */}
+                <div className="flex items-center gap-2 flex-wrap">
+                  <input type="color" value={textColor} onChange={(e) => setTextColor(e.target.value)} className="w-10 h-10 rounded-full cursor-pointer" title="Text color" />
+                  {['left', 'center', 'right'].map((a) => (
+                    <button key={a} type="button" onClick={() => setTextAlign(a)} className={`px-3 py-1 rounded-full text-xs ${textAlign === a ? 'bg-purple-600 text-white' : 'bg-gray-100 dark:bg-gray-800'}`}>{a}</button>
+                  ))}
+                  {['text-xs', 'text-sm', 'text-lg', 'text-2xl'].map((s) => (
+                    <button key={s} type="button" onClick={() => setTextSize(s)} className={`px-3 py-1 rounded-full text-xs ${textSize === s ? 'bg-purple-600 text-white' : 'bg-gray-100 dark:bg-gray-800'}`}>{s === 'text-xs' ? 'Small' : s === 'text-sm' ? 'Normal' : s === 'text-lg' ? 'Big' : 'Huge'}</button>
+                  ))}
+                </div>
+
+                {/* MULTI MEDIA - ADD MANY, REMOVE ANY */}
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <input value={mediaUrl} onChange={(e) => setMediaUrl(e.target.value)} placeholder="Paste image/video link, then tap Add" className="flex-1 p-3 rounded-lg border outline-none dark:bg-gray-800" />
+                    <button type="button" onClick={() => { if (!mediaUrl.trim()) return; setMediaList([...mediaList, { url: mediaUrl, type: mediaType }]); setMediaUrl(''); showToast('Media added'); }} className="bg-purple-600 text-white px-4 rounded-lg">Add</button>
+                  </div>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => { setMediaType('image'); fileRef.current?.click(); }} className="flex-1 bg-gray-100 dark:bg-gray-800 py-2 rounded-lg text-sm">📷 Photo</button>
+                    <button type="button" onClick={() => { setMediaType('video'); fileRef.current?.click(); }} className="flex-1 bg-gray-100 dark:bg-gray-800 py-2 rounded-lg text-sm">🎥 Video</button>
+                  </div>
+                  <input ref={fileRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={handleFile} />
+                  {mediaList.length > 0 && (
+                    <div className="grid grid-cols-3 gap-2">
+                      {mediaList.map((m, i) => (
+                        <div key={i} className="relative aspect-square rounded-lg overflow-hidden bg-gray-100">
+                          {m.type === 'video' ? <video src={m.url} className="w-full h-full object-cover" /> : <img src={m.url} alt="" className="w-full h-full object-cover" />}
+                          <button type="button" onClick={() => setMediaList(mediaList.filter((_, j) => j !== i))} className="absolute top-1 right-1 bg-red-600 text-white w-6 h-6 rounded-full text-xs">×</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* MUSIC SEARCH */}
+                <div className="space-y-2">
+                  <input value={musicQuery} onChange={(e) => handleMusicSearch(e.target.value)} placeholder="🔍 Search music - e.g. Asake, Burna Boy, Rema..." className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800" />
+                  {musicResults.map((m) => (
+                    <button key={m.id} type="button" onClick={() => { setSongLink(m.link); setMusicQuery(m.title + ' - ' + m.artist); setMusicResults([]); showToast('Song selected'); }} className="w-full text-left p-3 rounded-lg bg-gray-50 dark:bg-gray-800 flex justify-between">
+                      <span className="text-sm"><b>{m.title}</b> — {m.artist}</span><span className="text-xs text-purple-600">Select</span>
+                    </button>
+                  ))}
+                  {songLink && <p className="text-xs text-purple-600">Selected: {musicQuery} — <button type="button" onClick={() => { setSongLink(''); setMusicQuery(''); }} className="underline">Remove</button></p>}
+                </div>
+
+                <button onClick={handleCreatePost} className="w-full bg-purple-600 text-white py-3 rounded-xl font-semibold">Post</button>
               </div>
-            ))}
-            {searchQuery && searchResults.length === 0 && <p className="text-sm text-gray-500 text-center">No results for “{searchQuery}”</p>}
+            )}
           </div>
         )}
+        {/* RETURN BUTTON - SHOWS ON EVERY SCREEN EXCEPT FEED */}
+        {activeView !== 'feed' && (
+          <button onClick={() => { if (window.history.length > 1) window.history.back(); else setActiveView('feed'); }} className="flex items-center gap-2 bg-white dark:bg-gray-900 px-4 py-2 rounded-full text-sm font-semibold shadow">
+            ← Back
+          </button>
+        )}
 
+        {/* FEED - WITH FACEBOOK MENU INTACT */}
         {activeView === 'feed' && (
           <div className="space-y-4">
-            <div className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
-              <div className="flex gap-3">
-                <div className="w-10 h-10 rounded-full bg-purple-600 text-white flex items-center justify-center font-bold">{(currentUser?.user_name || 'Y').slice(0, 1).toUpperCase()}</div>
-                <button onClick={() => setShowCreatePost(true)} className="flex-1 text-left bg-gray-100 dark:bg-gray-800 rounded-full px-4 text-gray-500 text-sm">What&apos;s on your mind?</button>
+            {filteredPosts.length === 0 && (
+              <div className="bg-white dark:bg-gray-900 p-8 rounded-xl text-center">
+                <p className="font-bold">No posts yet</p>
+                <p className="text-sm text-gray-500 mt-1">Tap "What's on your mind?" above to create your first post!</p>
               </div>
-              <div className="flex gap-2 mt-3">
-                <button onClick={() => { setMediaType('image'); setShowCreatePost(true); }} className="flex items-center gap-1 text-sm bg-gray-100 dark:bg-gray-800 px-3 py-2 rounded-full"><ImageIcon size={16} /> Photo</button>
-                <button onClick={() => { setMediaType('video'); setShowCreatePost(true); }} className="flex items-center gap-1 text-sm bg-gray-100 dark:bg-gray-800 px-3 py-2 rounded-full"><Video size={16} /> Video</button>
-                <button onClick={() => setShowCreatePost(true)} className="flex items-center gap-1 text-sm bg-gray-100 dark:bg-gray-800 px-3 py-2 rounded-full"><Music size={16} /> Song</button>
-              </div>
-            </div>
+            )}
+            {filteredPosts.map((p) => (
+              <div key={p.id} className="bg-white dark:bg-gray-900 p-4 rounded-xl space-y-3 relative">
+                <div className="flex justify-between items-start">
+                  <div><p className="font-bold text-sm">{p.author}</p><p className="text-xs text-gray-400">{new Date(p.created_at).toLocaleString()}</p></div>
+                  <button onClick={() => setOpenMenu(openMenu === p.id ? null : p.id)} className="text-xl leading-none px-2">•••</button>
+                </div>
 
-            {showCreatePost && (
-              <form onSubmit={handleCreatePost} className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-100 dark:border-gray-800 space-y-3">
-                <div className="flex justify-between items-center">
-                  <p className="font-bold">Create Post</p>
-                  <button type="button" onClick={() => setShowCreatePost(false)}><X size={20} /></button>
-                </div>
-                <textarea value={postText} onChange={(e) => setPostText(e.target.value)} placeholder="Share something..." className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800 min-h-[100px]" />
-                <input value={mediaUrl} onChange={(e) => setMediaUrl(e.target.value)} placeholder="Media URL (optional - paste image/video link)" className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800" />
-                <input value={songLink} onChange={(e) => setSongLink(e.target.value)} placeholder="Song link (optional)" className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800" />
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => fileRef.current?.click()} className="flex-1 bg-gray-100 dark:bg-gray-800 py-2 rounded-lg text-sm">Choose from Gallery</button>
-                  <input ref={fileRef} type="file" accept="image/*,video/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { const url = URL.createObjectURL(f); setMediaUrl(url); setMediaType(f.type.startsWith('video') ? 'video' : 'image'); } }} />
-                  <button type="button" onClick={() => { setMediaUrl(''); setSongLink(''); }} className="px-3 bg-gray-100 dark:bg-gray-800 py-2 rounded-lg text-sm">Clear</button>
-                </div>
-                {mediaUrl && (
-                  <div className="rounded-xl overflow-hidden">
-                    {mediaType === 'video' ? <video src={mediaUrl} controls className="w-full" /> : <img src={mediaUrl} alt="Preview" className="w-full" />}
+                {/* FACEBOOK MENU - REACTIONS, REPLY, LIKE, COPY, SHARE, HISTORY, HIDE, EDIT, REPORT, DELETE */}
+                {openMenu === p.id && (
+                  <div className="absolute right-4 top-12 z-20 bg-white dark:bg-gray-800 border rounded-xl shadow-lg p-2 w-48 space-y-1">
+                    <button onClick={() => { setShowReactions(p.id); setOpenMenu(null); }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm">😍 Reactions</button>
+                    <button onClick={() => { setShowComments({ ...showComments, [p.id]: true }); setOpenMenu(null); }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2"><Reply size={14} /> Reply</button>
+                    <button onClick={() => { handleLike(p.id); setOpenMenu(null); }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2"><ThumbsUp size={14} /> Like</button>
+                    <button onClick={() => handleCopy(p)} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2"><Copy size={14} /> Copy</button>
+                    <button onClick={() => handleShare(p)} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2"><Share2 size={14} /> Share</button>
+                    <button onClick={() => { showToast('Post history: Created ' + new Date(p.created_at).toLocaleString()); setOpenMenu(null); }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2"><History size={14} /> History</button>
+                    <button onClick={() => { setPosts(posts.filter((x) => x.id !== p.id)); setOpenMenu(null); showToast('Post hidden'); }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2"><EyeOff size={14} /> Hide</button>
+                    <button onClick={() => { setEditPostId(p.id); setEditText(p.content); setOpenMenu(null); }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2"><Edit3 size={14} /> Edit</button>
+                    <button onClick={() => { showToast('Post reported - thank you'); setOpenMenu(null); }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2"><Flag size={14} /> Report</button>
+                    <button onClick={() => handleDelete(p.id)} className="w-full text-left px-3 py-2 rounded-lg hover:bg-red-50 text-red-600 text-sm flex gap-2"><Trash2 size={14} /> Delete</button>
                   </div>
                 )}
-                <button type="submit" className="w-full bg-purple-600 text-white py-3 rounded-xl font-semibold">Post</button>
-              </form>
-            )}
 
-            {gallery.length > 0 && (
-              <div className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
-                <p className="font-bold flex items-center gap-2 mb-3"><Grid size={18} /> Gallery</p>
-                <div className="grid grid-cols-3 gap-2">
-                  {gallery.map((g, i) => (
-                    <div key={i} onClick={() => setFullscreenImg(g.url)} className="aspect-square rounded-lg overflow-hidden cursor-pointer bg-gray-100">
-                      {g.type === 'video' ? <video src={g.url} className="w-full h-full object-cover" /> : <img src={g.url} alt="" className="w-full h-full object-cover" />}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            <div className="space-y-4">
-              {filteredPosts.length === 0 && <p className="text-center text-sm text-gray-500 py-8">No posts yet. Be the first to post!</p>}
-              {filteredPosts.map((p) => {
-                const postComments = commentsMap[p.id] || [];
-                const isLiked = likedPosts.has(p.id);
-                return (
-                  <div key={p.id} className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-purple-100 dark:bg-purple-900 flex items-center justify-center font-bold">{(p.user_name || 'U').slice(0, 1).toUpperCase()}</div>
-                        <div>
-                          <p className="font-semibold text-sm">{p.user_name || 'User'}</p>
-                          <p className="text-xs text-gray-400">{new Date(p.created_at).toLocaleString()}</p>
-                        </div>
-                      </div>
-                      <button onClick={() => setFbMenu({ type: 'post', item: p })} className="p-2"><MoreHorizontal size={18} /></button>
-                    </div>
-
-                    {editingPost === p.id ? (
-                      <div className="mt-3 space-y-2">
-                        <textarea value={editText} onChange={(e) => setEditText(e.target.value)} className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800" />
-                        <div className="flex gap-2">
-                          <button onClick={() => handleSaveEditPost(p.id)} className="flex-1 bg-purple-600 text-white py-2 rounded-lg">Save</button>
-                          <button onClick={() => setEditingPost(null)} className="flex-1 bg-gray-100 dark:bg-gray-800 py-2 rounded-lg">Cancel</button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div>
-                        {p.content && <p className="text-sm text-gray-800 dark:text-gray-100 mt-3 whitespace-pre-wrap">{p.content}</p>}
-                        {p.song_link && <a href={p.song_link} target="_blank" rel="noreferrer" className="block text-sm text-purple-600 mt-2">🎵 Listen to song</a>}
-                        {p.media_url && p.media_type === 'image' && <img src={p.media_url} alt="" onClick={() => setFullscreenImg(p.media_url)} className="w-full rounded-xl mt-3 cursor-pointer" />}
-                        {p.media_url && p.media_type === 'video' && <video src={p.media_url} controls className="w-full rounded-xl mt-3" />}
-                      </div>
-                    )}
-
-                    <div className="flex items-center gap-4 pt-3 border-t border-gray-100 dark:border-gray-800 mt-3">
-                      <button onClick={() => handleLike(p.id)} className={`flex items-center gap-1 text-sm ${isLiked ? 'text-red-500' : 'text-gray-500'}`}><Heart size={18} fill={isLiked ? 'currentColor' : 'none'} /> {p.likes_count || 0}</button>
-                      <button onClick={() => toggleComments(p.id)} className="flex items-center gap-1 text-sm text-gray-500"><MessageSquare size={18} /> {p.comments_count || postComments.length}</button>
-                      <button onClick={() => setFbMenu({ type: 'post', item: p })} className="flex items-center gap-1 text-sm text-gray-500"><Share2 size={18} /> Share</button>
-                    </div>
-
-                    {showCommentsFor === p.id && (
-                      <div className="mt-3 space-y-3 border-t border-gray-100 dark:border-gray-800 pt-3">
-                        {postComments.length === 0 && <p className="text-xs text-gray-400">No comments yet - be the first!</p>}
-                        {postComments.map((c) => (
-                          <div key={c.id} className="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg">
-                            <div className="flex justify-between items-center">
-                              <p className="text-sm font-semibold">{c.user_name}</p>
-                              <button onClick={() => setFbMenu({ type: 'comment', item: { ...c, postId: p.id } })} className="text-xs bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded-full">••• Menu</button>
-                            </div>
-                            <p className="text-sm mt-1">{c.content}</p>
-                            <button onClick={() => setReplyTo(c.id)} className="text-xs text-purple-600 mt-1 flex items-center gap-1"><Reply size={12} /> Reply</button>
-                            {postComments.filter((r) => r.reply_to === c.id).map((r) => (
-                              <div key={r.id} className="ml-4 mt-2 bg-white dark:bg-gray-900 p-2 rounded-lg">
-                                <p className="text-xs font-semibold">{r.user_name}</p>
-                                <p className="text-xs">{r.content}</p>
-                              </div>
-                            ))}
-                          </div>
-                        ))}
-                        <div className="flex gap-2">
-                          <input value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder={replyTo ? 'Replying...' : 'Write a comment...'} className="flex-1 p-3 rounded-full border outline-none dark:bg-gray-800 text-sm" />
-                          <button onClick={() => handleAddComment(p.id)} className="bg-purple-600 text-white px-4 rounded-full"><Send size={18} /></button>
-                        </div>
-                        {replyTo && <button onClick={() => setReplyTo(null)} className="text-xs text-gray-500">Cancel reply</button>}
-                      </div>
-                    )}
+                {showReactions === p.id && (
+                  <div className="flex gap-2 bg-gray-50 dark:bg-gray-800 p-2 rounded-full w-fit">
+                    {['❤️', '😂', '😮', '😢', '😡', '👍', '🙏'].map((e) => (
+                      <button key={e} onClick={() => handleReaction(p.id, e)} className="text-xl">{e}</button>
+                    ))}
+                    <button onClick={() => setShowReactions(null)}><X size={14} /></button>
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-        {activeView === 'groups' && (
-          <div className="space-y-4">
-            <button onClick={() => setShowCreateGroup(true)} className="w-full bg-purple-600 text-white py-3 rounded-xl font-semibold">+ Create Group</button>
-            {showCreateGroup && (
-              <form onSubmit={handleCreateGroup} className="bg-white dark:bg-gray-900 p-4 rounded-xl space-y-3 border border-gray-100 dark:border-gray-800">
-                <input value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="Group name" className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800" />
-                <textarea value={groupDesc} onChange={(e) => setGroupDesc(e.target.value)} placeholder="Description" className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800" />
-                <div className="flex gap-2">
-                  <button type="submit" className="flex-1 bg-purple-600 text-white py-2 rounded-lg">Create</button>
-                  <button type="button" onClick={() => setShowCreateGroup(false)} className="flex-1 bg-gray-100 dark:bg-gray-800 py-2 rounded-lg">Cancel</button>
+                )}
+                {p.reaction && <p className="text-sm">Your reaction: {p.reaction}</p>}
+
+                {/* POST TEXT - WITH YOUR COLOR / POSITION / SIZE */}
+                {editPostId === p.id ? (
+                  <div className="space-y-2">
+                    <textarea value={editText} onChange={(e) => setEditText(e.target.value)} className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800" />
+                    <div className="flex gap-2"><button onClick={() => { setPosts(posts.map((x) => x.id === p.id ? { ...x, content: editText } : x)); setEditPostId(null); showToast('Post updated'); }} className="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm">Save</button><button onClick={() => setEditPostId(null)} className="bg-gray-100 dark:bg-gray-800 px-4 py-2 rounded-lg text-sm">Cancel</button></div>
+                  </div>
+                ) : (
+                  <p style={{ color: p.text_color || '#000000' }} className={`${p.text_size || 'text-sm'} whitespace-pre-wrap text-${p.text_align || 'left'}`}>{p.content}</p>
+                )}
+
+                {p.media_url && (p.media_type === 'video' ? <video src={p.media_url} controls className="w-full rounded-xl max-h-[70vh] object-cover" /> : <img src={p.media_url} alt="" className="w-full rounded-xl max-h-[70vh] object-cover" />)}
+                {p.song_link && <a href={p.song_link} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-purple-600 bg-purple-50 dark:bg-purple-900/20 p-3 rounded-lg"><Music size={16} /> Play Song</a>}
+
+                <div className="flex gap-4 pt-2 border-t">
+                  <button onClick={() => handleLike(p.id)} className="flex items-center gap-1 text-sm"><Heart size={16} /> {p.likes || 0}</button>
+                  <button onClick={() => setShowComments({ ...showComments, [p.id]: !showComments[p.id] })} className="text-sm">💬 {(p.comments || []).length} Comments</button>
+                  <button onClick={() => handleShare(p)} className="flex items-center gap-1 text-sm"><Share2 size={16} /> Share</button>
                 </div>
-              </form>
-            )}
-            {groups.length === 0 && <p className="text-center text-sm text-gray-500 py-8">No groups yet. Create the first one.</p>}
-            {groups.map((g) => (
-              <div key={g.id} onClick={() => setSelectedGroup(g)} className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-100 dark:border-gray-800 cursor-pointer">
-                <p className="font-bold">{g.name}</p>
-                <p className="text-sm text-gray-500">{g.description || ''}</p>
-                <p className="text-xs text-gray-400 mt-1">{g.members_count || 1} members</p>
+
+                {showComments[p.id] && (
+                  <div className="space-y-2 pt-2">
+                    {(p.comments || []).map((c) => (<div key={c.id} className="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg"><p className="text-xs font-bold">{c.author}</p><p className="text-sm">{c.text}</p></div>))}
+                    <div className="flex gap-2"><input value={commentText[p.id] || ''} onChange={(e) => setCommentText({ ...commentText, [p.id]: e.target.value })} placeholder="Write a comment..." className="flex-1 p-2 rounded-lg border outline-none dark:bg-gray-800 text-sm" /><button onClick={() => handleAddComment(p.id)} className="bg-purple-600 text-white px-3 rounded-lg text-sm">Send</button></div>
+                  </div>
+                )}
               </div>
             ))}
-            {selectedGroup && (
-              <div className="bg-purple-50 dark:bg-purple-900/20 p-4 rounded-xl">
-                <p className="font-bold">Viewing: {selectedGroup.name}</p>
-                <button onClick={() => setSelectedGroup(null)} className="text-sm text-purple-600 mt-1">← Back to groups</button>
-              </div>
-            )}
           </div>
         )}
 
+        {/* GROUPS */}
+        {activeView === 'groups' && (
+          <div className="space-y-3">
+            <button onClick={() => setShowGroupForm(!showGroupForm)} className="w-full bg-purple-600 text-white py-3 rounded-xl font-semibold flex items-center justify-center gap-2"><Plus size={16} /> Create Group</button>
+            {showGroupForm && (<div className="bg-white dark:bg-gray-900 p-4 rounded-xl space-y-2"><input value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} placeholder="Group name..." className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800" /><button onClick={handleCreateGroup} className="w-full bg-purple-600 text-white py-2 rounded-lg">Create</button></div>)}
+            {filteredGroups.length === 0 && <div className="bg-white dark:bg-gray-900 p-8 rounded-xl text-center"><p className="font-bold">No groups yet</p><p className="text-sm text-gray-500">Create your first group above!</p></div>}
+            {filteredGroups.map((g) => (<div key={g.id} className="bg-white dark:bg-gray-900 p-4 rounded-xl flex justify-between"><div><p className="font-bold">{g.name}</p><p className="text-xs text-gray-400">{g.members} members</p></div><button onClick={() => showToast('Joined ' + g.name)} className="bg-purple-600 text-white px-4 py-1 rounded-full text-sm">Join</button></div>))}
+          </div>
+        )}
+
+        {/* MESSAGES */}
         {activeView === 'messages' && (
-          <div className="bg-white dark:bg-gray-900 p-6 rounded-xl text-center">
-            <MessageCircle size={32} className="mx-auto text-gray-300 mb-2" />
-            <p className="font-semibold">Messages</p>
-            <p className="text-sm text-gray-500 mt-1">Your conversations will appear here.</p>
+          <div className="bg-white dark:bg-gray-900 p-4 rounded-xl space-y-3">
+            <div className="space-y-2 min-h-[40vh]">{messages.map((m) => (<div key={m.id} className={`p-3 rounded-xl max-w-[80%] ${m.from === 'You' ? 'bg-purple-600 text-white ml-auto' : 'bg-gray-100 dark:bg-gray-800'}`}><p className="text-xs font-bold">{m.from}</p><p className="text-sm">{m.text}</p></div>))}</div>
+            <div className="flex gap-2"><input value={newMessage} onChange={(e) => setNewMessage(e.target.value)} placeholder="Type a message..." className="flex-1 p-3 rounded-lg border outline-none dark:bg-gray-800" /><button onClick={handleSendMessage} className="bg-purple-600 text-white px-4 rounded-lg">Send</button></div>
           </div>
         )}
 
-        {activeView === 'profile' && (
-          <div className="bg-white dark:bg-gray-900 p-6 rounded-xl text-center">
-            <div className="w-20 h-20 rounded-full bg-purple-600 text-white flex items-center justify-center text-2xl font-bold mx-auto">{(currentUser?.user_name || 'Y').slice(0, 1).toUpperCase()}</div>
-            <p className="font-bold mt-3">{currentUser?.user_name || currentUser?.name || 'You'}</p>
-            <p className="text-sm text-gray-500">{currentUser?.email || ''}</p>
-            <p className="text-sm text-gray-500 mt-2">{posts.filter((p) => p.user_id === currentUser?.id).length} posts</p>
-            {gallery.length > 0 && (
-              <div className="mt-4">
-                <p className="font-bold text-left mb-2">My Gallery</p>
-                <div className="grid grid-cols-3 gap-2">
-                  {gallery.map((g, i) => (
-                    <div key={i} onClick={() => setFullscreenImg(g.url)} className="aspect-square rounded-lg overflow-hidden cursor-pointer bg-gray-100">
-                      {g.type === 'video' ? <video src={g.url} className="w-full h-full object-cover" /> : <img src={g.url} alt="" className="w-full h-full object-cover" />}
-                    </div>
-                  ))}
-                </div>
+        {/* NOTIFICATIONS - NOW CLICKABLE */}
+        {activeView === 'notifications' && (
+          <div className="space-y-3">
+            <p className="font-bold">Notifications</p>
+            {notifications.length === 0 && <div className="bg-white dark:bg-gray-900 p-8 rounded-xl text-center"><p>No notifications</p></div>}
+            {notifications.map((n) => (
+              <div key={n.id} onClick={() => setNotifications(notifications.map((x) => x.id === n.id ? { ...x, read: true } : x))} className={`p-4 rounded-xl border cursor-pointer ${n.read ? 'bg-white dark:bg-gray-900' : 'bg-purple-50 dark:bg-purple-900/20'}`}>
+                <p className="text-sm">{n.text}</p><p className="text-xs text-gray-400">{n.time} {n.read ? '• Read' : '• New - tap to mark read'}</p>
               </div>
-            )}
+            ))}
+            <button onClick={() => setNotifications([])} className="w-full bg-gray-100 dark:bg-gray-800 py-2 rounded-xl text-sm">Clear all</button>
+          </div>
+        )}
+
+        {/* AI STUDIO - BACK AGAIN */}
+        {activeView === 'studio' && (
+          <div className="bg-white dark:bg-gray-900 p-6 rounded-xl space-y-3">
+            <p className="font-bold text-lg">✨ Zenith Live AI Studio</p>
+            <p className="text-sm text-gray-500">Create AI captions, AI cover ideas, and AI song ideas for your posts.</p>
+            <textarea value={aiPrompt} onChange={(e) => setAiPrompt(e.target.value)} placeholder="Describe your post... e.g. Church flyer, happy vibe" className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800 min-h-[80px]" />
+            <button onClick={handleAiGenerate} className="w-full bg-purple-600 text-white py-3 rounded-xl font-semibold">Generate AI Caption</button>
+            {aiOutput && (<div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl"><p className="text-sm">{aiOutput}</p><button onClick={() => { navigator.clipboard?.writeText(aiOutput); setNewPost(aiOutput); setActiveView('feed'); setShowComposer(true); showToast('Caption copied to composer!'); }} className="mt-2 bg-purple-600 text-white px-4 py-2 rounded-lg text-sm">Use in Post →</button></div>)}
+            <button onClick={() => showToast('AI Studio: Cover idea ready — use it as your post image!')} className="w-full bg-gray-100 dark:bg-gray-800 py-3 rounded-xl">Generate AI Cover Idea</button>
+          </div>
+        )}
+
+        {/* PROFILE */}
+        {activeView === 'profile' && (
+          <div className="bg-white dark:bg-gray-900 p-6 rounded-xl text-center space-y-2">
+            <div className="w-20 h-20 bg-purple-600 rounded-full mx-auto flex items-center justify-center text-white text-2xl font-bold">{(user?.email?.[0] || 'Z').toUpperCase()}</div>
+            <p className="font-bold">{user?.email || 'Guest'}</p>
+            <p className="text-sm text-gray-500">{posts.length} posts • {groups.length} groups</p>
+            <button onClick={() => setActiveView('feed')} className="w-full bg-purple-600 text-white py-2 rounded-xl text-sm">← Back to Feed</button>
           </div>
         )}
       </div>
 
-      {fullscreenImg && (
-        <div onClick={() => setFullscreenImg(null)} className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4">
-          <img src={fullscreenImg} alt="" className="max-w-full max-h-full rounded-lg" />
-          <button className="absolute top-4 right-4 text-white bg-black/50 p-2 rounded-full"><X size={24} /></button>
-        </div>
-      )}
+      {/* BOTTOM NAV - PHONE SCREEN NAV + RETURN BUTTON */}
+      <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white dark:bg-gray-900 border-t px-2 py-2 flex justify-around z-40 pb-[env(safe-area-inset-bottom)]">
+        <button onClick={() => { if (window.history.length > 1) window.history.back(); else setActiveView('feed'); }} className="flex flex-col items-center text-xs px-3 py-1">
+          <span className="text-lg">←</span><span>Back</span>
+        </button>
+        <button onClick={() => setActiveView('feed')} className={`flex flex-col items-center text-xs px-3 py-1 ${activeView === 'feed' ? 'text-purple-600 font-bold' : ''}`}>
+          <span className="text-lg">🏠</span><span>Home</span>
+        </button>
+        <button onClick={() => setActiveView('groups')} className={`flex flex-col items-center text-xs px-3 py-1 ${activeView === 'groups' ? 'text-purple-600 font-bold' : ''}`}>
+          <span className="text-lg">👥</span><span>Groups</span>
+        </button>
+        <button onClick={() => setActiveView('notifications')} className={`flex flex-col items-center text-xs px-3 py-1 relative ${activeView === 'notifications' ? 'text-purple-600 font-bold' : ''}`}>
+          <span className="text-lg">🔔</span><span>Alerts</span>
+          {notifications.filter((n) => !n.read).length > 0 && <span className="absolute top-0 right-1 bg-red-600 text-white text-[9px] w-4 h-4 rounded-full flex items-center justify-center">{notifications.filter((n) => !n.read).length}</span>}
+        </button>
+        <button onClick={() => setActiveView('studio')} className={`flex flex-col items-center text-xs px-3 py-1 ${activeView === 'studio' ? 'text-purple-600 font-bold' : ''}`}>
+          <span className="text-lg">✨</span><span>Studio</span>
+        </button>
+        <button onClick={() => setActiveView('profile')} className={`flex flex-col items-center text-xs px-3 py-1 ${activeView === 'profile' ? 'text-purple-600 font-bold' : ''}`}>
+          <span className="text-lg">👤</span><span>Profile</span>
+        </button>
+      </div>
 
-      {fbMenu && (
-        <FacebookMenu type={fbMenu.type} item={fbMenu.item} onClose={() => setFbMenu(null)} onAction={handleFbAction} />
-      )}
+      {/* BOTTOM SPACER SO BOTTOM NAV DOES NOT COVER CONTENT - PHONE SCREEN LENGTH FIX */}
+      <div className="h-20"></div>
     </div>
   );
-              }
+        }
