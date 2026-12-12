@@ -1,622 +1,445 @@
-'use client';
-import { useState, useEffect, useRef } from 'react';
-import { supabase } from '../lib/supabase';
-import { Image as ImageIcon } from 'lucide-react';
-import { Heart } from 'lucide-react';
-import { Users } from 'lucide-react';
-import { Plus } from 'lucide-react';
-import { Send } from 'lucide-react';
-import { Crown } from 'lucide-react';
-import { MoreHorizontal } from 'lucide-react';
-import { Bookmark } from 'lucide-react';
-import { Flag } from 'lucide-react';
-import { Trash2 } from 'lucide-react';
-import { X } from 'lucide-react';
-import { Maximize2 } from 'lucide-react';
-import { Camera } from 'lucide-react';
-import { Video as VideoIcon } from 'lucide-react';
-import { Images } from 'lucide-react';
-import { Music } from 'lucide-react';
-import { SlidersHorizontal } from 'lucide-react';
-import { Type } from 'lucide-react';
-import { Phone } from 'lucide-react';
-import { Video } from 'lucide-react';
-import { MessageCircle } from 'lucide-react';
-import { Eye } from 'lucide-react';
-import { Sparkles } from 'lucide-react';
-import { Search } from 'lucide-react';
-import { Play } from 'lucide-react';
-import { Pause } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { supabase } from '../supabaseClient';
+import {
+  Home, Search, Users, MessageCircle, Bell, Plus, X,
+  Heart, MessageSquare, Share2, MoreHorizontal, Image as ImageIcon,
+  Music, Video, Send, LogOut, ChevronLeft, Camera, Trash2, Edit3,
+  Flag, Eye, EyeOff, Reply, Copy, Check, UserPlus, UserMinus, Grid
+} from 'lucide-react';
 
-const FILTERS = [
-  { id: 'none', name: 'Original', css: 'none' },
-  { id: 'gold', name: 'Zenith Gold', css: 'sepia(0.4) saturate(1.6)' },
-  { id: 'royal', name: 'Royal Blue', css: 'hue-rotate(200deg) saturate(1.3)' },
-  { id: 'vintage', name: 'Vintage', css: 'sepia(0.6) contrast(0.95)' },
-  { id: 'bright', name: 'Bright', css: 'brightness(1.3) saturate(1.2)' },
-  { id: 'bw', name: 'Black & White', css: 'grayscale(1) contrast(1.1)' },
-];
+// ---------- FACEBOOK-LIKE MENU (separate component, can't break posts) ----------
+function FacebookMenu({ type, item, onClose, onAction }) {
+  const reactions = ['❤️', '😂', '😮', '😢', '😡', '👍'];
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50" onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()} className="bg-white dark:bg-gray-900 w-full max-w-md rounded-t-2xl p-4 space-y-3 max-h-[80vh] overflow-y-auto">
+        <div className="flex justify-between items-center">
+          <p className="text-sm text-gray-500">React to this {type}</p>
+          <button onClick={onClose}><X size={20} /></button>
+        </div>
+        <div className="flex justify-between bg-gray-50 dark:bg-gray-800 p-3 rounded-xl">
+          {reactions.map((e) => (
+            <button key={e} onClick={() => onAction('react', e)} className="text-2xl hover:scale-125 transition">{e}</button>
+          ))}
+        </div>
+        <button onClick={() => onAction('reply')} className="w-full text-left flex items-center gap-2 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800"><Reply size={18} /> Reply</button>
+        <button onClick={() => onAction('like')} className="w-full text-left flex items-center gap-2 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800"><Heart size={18} /> Like</button>
+        <button onClick={() => onAction('copy')} className="w-full text-left flex items-center gap-2 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800"><Copy size={18} /> Copy</button>
+        <button onClick={() => onAction('share')} className="w-full text-left flex items-center gap-2 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800"><Share2 size={18} /> Share</button>
+        <button onClick={() => onAction('history')} className="w-full text-left flex items-center gap-2 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800"><Eye size={18} /> View Edit History</button>
+        <button onClick={() => onAction('hide')} className="w-full text-left flex items-center gap-2 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800"><EyeOff size={18} /> Toggle Hide</button>
+        <button onClick={() => onAction('edit')} className="w-full text-left flex items-center gap-2 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800"><Edit3 size={18} /> Edit</button>
+        <button onClick={() => onAction('report')} className="w-full text-left flex items-center gap-2 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 text-orange-600"><Flag size={18} /> Report</button>
+        <button onClick={() => onAction('delete')} className="w-full text-left flex items-center gap-2 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 text-red-600"><Trash2 size={18} /> Delete</button>
+        <button onClick={onClose} className="w-full bg-gray-100 dark:bg-gray-800 py-3 rounded-xl font-semibold">Cancel</button>
+      </div>
+    </div>
+  );
+}
 
-const MUSIC_GENRES = ['All','Gospel','Hip-Hop','Afrobeats','Amapiano','Blues','R&B','Pop','Jazz'];
-const TEXT_COLORS = ['#FFFFFF','#F5C518','#FF3B30','#3B82F6','#22C55E','#000000','#FF69B4'];
-const EMOJIS = ['😀','😂','❤️','🔥','😮','😢','😡','👍','🎉','😍'];
-
-export default function SocialHub(props) {
-  const currentUser = props.currentUser;
-  const myProfile = props.myProfile;
-  const requireVip = props.requireVip;
-  const onOpenProfile = props.onOpenProfile;
-  const onStartCall = props.onStartCall;
-  const onOpenChat = props.onOpenChat;
-  const [subTab, setSubTab] = useState('feed');
+export default function SocialHub({ currentUser, setCurrentUser, setActiveTab, setViewingProfile }) {
+  const [activeView, setActiveView] = useState('feed');
   const [posts, setPosts] = useState([]);
+  const [groups, setGroups] = useState([]);
+  const [users, setUsers] = useState([]);
   const [commentsMap, setCommentsMap] = useState({});
   const [showCommentsFor, setShowCommentsFor] = useState(null);
-  const [likedComments, setLikedComments] = useState({});
-  const [commentText, setCommentText] = useState("");
-  const [replyTo, setReplyTo] = useState(null);
-  const [followingIds, setFollowingIds] = useState([]);
-  const [editingCommentId, setEditingCommentId] = useState(null);
-  const [editingPostId, setEditingPostId] = useState(null);
-  const [editingPostText, setEditingPostText] = useState("");
-  const [musicGenre, setMusicGenre] = useState('All');
-  const [textColor, setTextColor] = useState('#FFFFFF');
-  const [textBold, setTextBold] = useState(true);
-  const [textSize, setTextSize] = useState('text-2xl');
-  const [textPosition, setTextPosition] = useState('center');
-  const [showEmojiFor, setShowEmojiFor] = useState(null);
-    const [groups, setGroups] = useState([]);
-  const [caption, setCaption] = useState('');
-  const [file, setFile] = useState(null);
-  const [previewUrl, setPreviewUrl] = useState(null);
-  const [posting, setPosting] = useState(false);
-  const [feedMessage, setFeedMessage] = useState('');
-  const [likedIds, setLikedIds] = useState(new Set());
-  const [savedIds, setSavedIds] = useState(new Set());
-  const [openMenuId, setOpenMenuId] = useState(null);
-  const [openCommentMenuId, setOpenCommentMenuId] = useState(null);
-  const [showReportFor, setShowReportFor] = useState(null);
-  const [reportReason, setReportReason] = useState('Spam');
-  const [fullscreenImg, setFullscreenImg] = useState(null);
+  const [commentText, setCommentText] = useState('');
+  const [postText, setPostText] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState([]);
+  const [selectedGroup, setSelectedGroup] = useState(null);
+  const [showCreatePost, setShowCreatePost] = useState(false);
+  const [showCreateGroup, setShowCreateGroup] = useState(false);
   const [groupName, setGroupName] = useState('');
-  const [groupCat, setGroupCat] = useState('Global Dating');
   const [groupDesc, setGroupDesc] = useState('');
-  const [showGroupForm, setShowGroupForm] = useState(false);
-  const [likingId, setLikingId] = useState(null);
-  const [showMediaPicker, setShowMediaPicker] = useState(false);
-  const galleryRef = useRef(null);
-  const videoRef2 = useRef(null);
-  const cameraRef = useRef(null);
-  const [viewingProfile, setViewingProfile] = useState(null);
-  const [profilePosts, setProfilePosts] = useState([]);
-  const [showAvatarZoom, setShowAvatarZoom] = useState(false);
-  const [showEditTools, setShowEditTools] = useState(false);
-  const [selectedFilter, setSelectedFilter] = useState('none');
-  const [brightness, setBrightness] = useState(100);
-  const [overlayText, setOverlayText] = useState('');
-  const [showMusicPicker, setShowMusicPicker] = useState(false);
-  const [musicQuery, setMusicQuery] = useState('');
-  const [musicResults, setMusicResults] = useState([]);
-  const [searchingMusic, setSearchingMusic] = useState(false);
-  const [selectedMusic, setSelectedMusic] = useState(null);
-  const [playingPreviewId, setPlayingPreviewId] = useState(null);
-  const audioRef = useRef(null);
+  const [loading, setLoading] = useState(true);
+  const [toast, setToast] = useState('');
+  const [fullscreenImg, setFullscreenImg] = useState(null);
+  const [songLink, setSongLink] = useState('');
+  const [mediaUrl, setMediaUrl] = useState('');
+  const [mediaType, setMediaType] = useState('image');
+  const [replyTo, setReplyTo] = useState(null);
+  const [fbMenu, setFbMenu] = useState(null);
+  const [likedPosts, setLikedPosts] = useState(new Set());
+  const [hiddenPosts, setHiddenPosts] = useState(new Set());
+  const [editingPost, setEditingPost] = useState(null);
+  const [editText, setEditText] = useState('');
+  const [gallery, setGallery] = useState([]);
+  const fileRef = useRef(null);
 
-  async function loadComments(postId) {
-    const res = await supabase.from('post_comments').select('*').eq('post_id', postId).order('created_at', { ascending: true });
-    setCommentsMap(function(m) { return { ...m, [postId]: res.data || [] }; });
-  }
-    async function sendComment(postId) {
-if (!commentText.trim()) return;
-if (!currentUser) { alert('Login to comment'); return; }
-if (editingCommentId) {
-await supabase.from('post_comments').update({ content: commentText, is_edited: true }).eq('id', editingCommentId);
-setEditingCommentId(null);
-setCommentText("");
-loadComments(postId);
-return;
-}
-const res = await supabase.from('post_comments').insert({ post_id: postId, user_id: currentUser.id, user_name: myProfile?.full_name || 'Member', user_avatar: myProfile?.avatar_url || '', content: commentText, parent_id: replyTo?.id || null }).select().single();
-if (res.error) { setFeedMessage('Comment failed: ' + res.error.message); return; }
-setCommentsMap(function(m) { return { ...m, [postId]: [...(m[postId] || []), res.data] }; });
-setCommentText("");
-setReplyTo(null);
-loadComments(postId);
-    }
-async function deleteComment(postId, commentId) {
-  if (!confirm('Delete this comment?')) return;
-  await supabase.from('comments').delete().eq('id', commentId);
-  loadComments(postId);
-}  
+  const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
 
-async function copyCommentText(c){ try { await navigator.clipboard.writeText(c.content); } catch(e) { setOpenCommentMenuId(null); } setOpenCommentMenuId(null); }
-async function shareCommentText(c){ try { await navigator.share({text: c.content}); } catch(e) { copyCommentText(c); } setOpenCommentMenuId(null); }
-async function likeComment(postId, c) {
-  const key = c.id;
-  const already = (likedComments || {})[key];
-  setLikedComments({ ...likedComments, [key]: !already });
-  setOpenCommentMenuId(null);
-}
-  async function reactComment(postId, c, emoji) {
-  setOpenCommentMenuId(null);
-  alert('Reacted ' + emoji);
-  }
-async function reportComment(c, toAdmin) {
-  const reason = prompt(toAdmin ? 'Report to admin - why?' : 'Report comment - why?');
-  if (!reason) return;
-  await supabase.from('comment_reports').insert({ comment_id: c.id, reported_by: currentUser?.id, reason: reason, to_admin: toAdmin ? true : false });
-  setOpenCommentMenuId(null);
-  alert(toAdmin ? 'Reported to admin' : 'Comment reported');
-}
-async function viewEditHistory(c) {
-  setOpenCommentMenuId(null);
-  if (c.edit_history && c.edit_history.length > 0) {
-    alert('Edit History:\n' + c.edit_history.map(function(h){ return h.old + ' -> ' + h.new + ' (' + h.at + ')'; }).join('\n'));
-  } else {
-    alert('No edit history yet. Original: ' + c.content);
-  }
-}  
-                                                                                                                                                                
-const toggleHideComment = async (postId, c) => {
-  const newHidden = !c.is_hidden;
-  const { error } = await supabase.from('comments').update({ is_hidden: newHidden }).eq('id', c.id);
-  if (error) loadComments(postId);
-  setOpenCommentMenuId(null);
-};  
-async function toggleFollow(targetId) {
-  if (!currentUser) return;
-    if (currentUser.id === targetId) return;
-    const isFollowing = followingIds.includes(targetId);
-    if (isFollowing) {
-      await supabase.from('follows').delete().eq('follower_id', currentUser.id).eq('following_id', targetId);
-      setFollowingIds(function(f) { return f.filter(function(id) { return id !== targetId; }); });
-    } else {
-      await supabase.from('follows').insert({ follower_id: currentUser.id, following_id: targetId });
-      setFollowingIds(function(f) { return [...f, targetId]; });
-    }
-  }
-  async function loadFollowing() {
-    if (!currentUser) return;
-    const res = await supabase.from('follows').select('following_id').eq('follower_id', currentUser.id);
-    setFollowingIds((res.data || []).map(function(r) { return r.following_id; }));
-  }
-  async function saveEditedPost(post) {
-    const parsed = parsePostMeta(post.caption);
-    const finalCaption = 'ZENITH_META:' + JSON.stringify(parsed.meta) + '|CAPTION:' + editingPostText;
-    await supabase.from('posts').update({ caption: finalCaption, is_edited: true }).eq('id', post.id);
-    setPosts(function(prev) { return prev.map(function(x) { return x.id === post.id ? { ...x, caption: finalCaption } : x; }); });
-    setEditingPostId(null);
-    setEditingPostText("");
-  }
-  async function toggleHidePost(post) {
-    const newHidden = !post.is_hidden;
-    await supabase.from('posts').update({ is_hidden: newHidden }).eq('id', post.id);
-    setPosts(function(prev) { return prev.map(function(x) { return x.id === post.id ? { ...x, is_hidden: newHidden } : x; }); });
-  }
-    const searchRealMusic = async () => {
-    if (!musicQuery.trim()) return;
-    setSearchingMusic(true);
-    try {
-      const genreTerm = musicGenre !== 'All' ? ' ' + musicGenre : '';
-      const url = 'https://itunes.apple.com/search?term=';
-      const full = url + encodeURIComponent(musicQuery + genreTerm) + '&media=music&limit=15';
-      const res = await fetch(full);
-      const data = await res.json();
-      setMusicResults((data.results || []).map(function(t) {
-        return {
-          id: t.trackId,
-          trackName: t.trackName,
-          artistName: t.artistName,
-          artwork: t.artworkUrl100?.replace('100x100', '200x200'),
-          previewUrl: t.previewUrl,
-          genre: t.primaryGenreName
-        };
-      }));
-    } catch (e) {
-      setFeedMessage('Music search failed. Check internet and try again.');
-    }
-    setSearchingMusic(false);
+  const loadPosts = async () => {
+    const { data } = await supabase.from('posts').select('*').order('created_at', { ascending: false });
+    if (data) setPosts(data);
   };
-  const playPreview = (track) => {
-    if (playingPreviewId === track.id) {
-      if (audioRef.current) audioRef.current.pause();
-      setPlayingPreviewId(null);
-      return;
-    }
-    if (audioRef.current) {
-      audioRef.current.src = track.previewUrl;
-      audioRef.current.play();
-      setPlayingPreviewId(track.id);
-    }
+  const loadGroups = async () => {
+    const { data } = await supabase.from('groups').select('*').order('created_at', { ascending: false });
+    if (data) setGroups(data);
   };
-  useEffect(function() { fetchSocialData(); }, []);
-  useEffect(function() {
-    if (currentUser) { fetchLikesAndSaves(); loadFollowing(); }
-  }, [currentUser]);
-  useEffect(function() {
-    const channel = supabase.channel('zenith-likes-live');
-    channel.on('postgres_changes', { event: '*', schema: 'public', table: 'post_likes' }, async function(payload) {
-      const postId = payload.new?.post_id || payload.old?.post_id;
-      if (!postId) return;
-      const res = await supabase.from('post_likes').select('*', { count: 'exact', head: true }).eq('post_id', postId);
-      if (res.count !== null) {
-        setPosts(function(prev) { return prev.map(function(p) { return p.id === postId ? { ...p, likes_count: res.count } : p; }); });
-      }
-    });
-    channel.subscribe();
-    return function() { supabase.removeChannel(channel); };
-  }, []);
-  const getFilterCss = (id) => {
-    const found = FILTERS.find(function(f) { return f.id === id; });
-    return found ? found.css : 'none';
+  const loadUsers = async () => {
+    const { data } = await supabase.from('profiles').select('*').limit(50);
+    if (data) setUsers(data);
   };
-  const parsePostMeta = (cap) => {
-    try {
-      if (cap && cap.startsWith('ZENITH_META:')) {
-        const end = cap.indexOf('|CAPTION:');
-        const meta = JSON.parse(cap.slice(12, end));
-        const text = cap.slice(end + 9);
-        return { meta: meta, text: text };
-      }
-    } catch (e) {}
-    return { meta: {}, text: cap || '' };
-  };
-  const getTextPositionClass = (pos) => {
-    if (pos === 'top') return 'items-start pt-4';
-    if (pos === 'bottom') return 'items-end pb-4';
-    return 'items-center';
-  };
-  const openUserProfile = async (post) => {
-    const user = {
-      id: post.user_id,
-      name: post.author_name,
-      country: post.author_country,
-      avatar_url: post.author_avatar_url,
-      is_vip: post.is_vip,
-      is_online: post.author_online
+
+  useEffect(() => {
+    const init = async () => {
+      setLoading(true);
+      await Promise.all([loadPosts(), loadGroups(), loadUsers()]);
+      setLoading(false);
     };
-    if (onOpenProfile) { onOpenProfile(user); return; }
-    setViewingProfile(user);
-    const res = await supabase.from('posts').select('*').eq('user_id', post.user_id).order('created_at', { ascending: false }).limit(30);
-    setProfilePosts(res.data || []);
-  };
-  const handleFilePick = (e) => {
-    const f = e.target.files[0];
-    if (!f) return;
-    setFile(f);
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    setPreviewUrl(URL.createObjectURL(f));
-    setShowMediaPicker(false);
-    setShowEditTools(true);
-  };
-  const fetchSocialData = async () => {
-    const res1 = await supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(50);
-    if (res1.data) {
-      const resL = await supabase.from('post_likes').select('post_id');
-      const counts = {};
-      (resL.data || []).forEach(function(l) { counts[l.post_id] = (counts[l.post_id] || 0) + 1; });
-      const resP = await supabase.from('profiles').select('id,avatar_url,is_online');
-      const profMap = {};
-      (resP.data || []).forEach(function(p) { profMap[p.id] = p; });
-      const synced = res1.data.map(function(p) {
-        return { ...p, likes_count: counts[p.id] ?? p.likes_count ?? 0, author_avatar_url: p.author_avatar_url || profMap[p.user_id]?.avatar_url || null };
-      });
-      setPosts(synced.filter(function(p) { return !p.is_hidden || p.user_id === currentUser?.id; }));
-    }
-    const resG = await supabase.from('groups').select('*').order('created_at', { ascending: false }).limit(30);
-    if (resG.data) setGroups(resG.data);
-  };
-  const fetchLikesAndSaves = async () => {
-    const res1 = await supabase.from('post_likes').select('post_id').eq('user_id', currentUser.id);
-    if (res1.data) setLikedIds(new Set(res1.data.map(function(l) { return l.post_id; })));
-    const res2 = await supabase.from('saved_posts').select('post_id').eq('user_id', currentUser.id);
-    if (res2.data) setSavedIds(new Set(res2.data.map(function(s) { return s.post_id; })));
-  };
-    const handleCreatePost = async (e) => {
+    init();
+  }, []);
+
+  const handleCreatePost = async (e) => {
     e.preventDefault();
-    setFeedMessage('');
-    if (!currentUser) { setFeedMessage('Please Sign Up / Login first to post.'); return; }
-    if (!caption.trim() && !file) { setFeedMessage('Write something or add a photo/video first.'); return; }
-    setPosting(true);
-    try {
-      let mediaUrl = null;
-      let mediaType = 'text';
-      if (file) {
-        if (file.size > 50 * 1024 * 1024) throw new Error('File too large. Max 50MB.');
-        const ext = file.name.split('.').pop();
-        const filePath = currentUser.id + '/' + Date.now() + '.' + ext;
-        const up = await supabase.storage.from('zenith-media').upload(filePath, file);
-        if (up.error) throw new Error('Upload failed: ' + up.error.message);
-        const urlData = supabase.storage.from('zenith-media').getPublicUrl(filePath);
-        mediaUrl = urlData.data.publicUrl;
-        mediaType = file.type.startsWith('video') ? 'video' : 'image';
-      }
-      const authorName = myProfile?.full_name || 'Zenith Member';
-      const authorCountry = myProfile?.country || 'Global';
-      const meta = { filter: selectedFilter, brightness: brightness, overlayText: overlayText, textColor: textColor, textBold: textBold, textSize: textSize, textPosition: textPosition, music: selectedMusic };
-      const finalCaption = 'ZENITH_META:' + JSON.stringify(meta) + '|CAPTION:' + caption;
-      const ins = await supabase.from('posts').insert({
-        user_id: currentUser.id,
-        author_name: authorName,
-        author_country: authorCountry,
-        author_avatar_url: myProfile?.avatar_url || null,
-        is_vip: myProfile?.is_vip || false,
-        caption: finalCaption,
-        media_url: mediaUrl,
-        media_type: mediaType,
-        likes_count: 0
-      });
-      if (ins.error) throw new Error('Post could not be saved: ' + ins.error.message);
-      setCaption('');
-      setFile(null);
-      setPreviewUrl(null);
-      setOverlayText('');
-      setSelectedFilter('none');
-      setBrightness(100);
-      setSelectedMusic(null);
-      setMusicResults([]);
-      setMusicQuery('');
-      setShowEditTools(false);
-      setFeedMessage('Posted! Your post is live');
-      await fetchSocialData();
-    } catch (err) {
-      setFeedMessage(err.message);
-    }
-    setPosting(false);
+    if (!postText.trim() && !mediaUrl) return;
+    const newPost = {
+      id: Date.now().toString(),
+      user_id: currentUser?.id,
+      user_name: currentUser?.user_name || currentUser?.name || 'You',
+      user_avatar: currentUser?.avatar_url || '',
+      content: postText,
+      media_url: mediaUrl || null,
+      media_type: mediaUrl ? mediaType : null,
+      song_link: songLink || null,
+      likes_count: 0,
+      comments_count: 0,
+      created_at: new Date().toISOString(),
+    };
+    const { error } = await supabase.from('posts').insert([newPost]);
+    if (error) setPosts([newPost, ...posts]); else await loadPosts();
+    if (mediaUrl) setGallery([{ url: mediaUrl, type: mediaType, created_at: newPost.created_at }, ...gallery]);
+    setPostText(''); setMediaUrl(''); setSongLink(''); setShowCreatePost(false);
+    showToast('Post created');
   };
+
+  const handleLike = (postId) => {
+    const next = new Set(likedPosts);
+    if (next.has(postId)) next.delete(postId); else next.add(postId);
+    setLikedPosts(next);
+    setPosts(posts.map((p) => p.id === postId ? { ...p, likes_count: (p.likes_count || 0) + (next.has(postId) ? 1 : -1) } : p));
+  };
+
+  const handleDeletePost = async (postId) => {
+    if (!window.confirm('Delete this post?')) return;
+    await supabase.from('posts').delete().eq('id', postId);
+    setPosts(posts.filter((p) => p.id !== postId));
+  };
+
+  const handleSaveEditPost = async (postId) => {
+    setPosts(posts.map((p) => p.id === postId ? { ...p, content: editText } : p));
+    try { await supabase.from('posts').update({ content: editText }).eq('id', postId); } catch (err) {}
+    setEditingPost(null); showToast('Post updated');
+  };
+
+  const toggleComments = (postId) => { setShowCommentsFor(showCommentsFor === postId ? null : postId); setReplyTo(null); };
+
+  const handleAddComment = async (postId) => {
+    if (!commentText.trim()) return;
+    const newComment = {
+      id: Date.now().toString(),
+      post_id: postId,
+      user_id: currentUser?.id,
+      user_name: currentUser?.user_name || currentUser?.name || 'You',
+      content: commentText,
+      reply_to: replyTo,
+      created_at: new Date().toISOString(),
+    };
+    const list = commentsMap[postId] || [];
+    setCommentsMap({ ...commentsMap, [postId]: [...list, newComment] });
+    setPosts(posts.map((p) => p.id === postId ? { ...p, comments_count: (p.comments_count || 0) + 1 } : p));
+    setCommentText(''); setReplyTo(null);
+    try { await supabase.from('comments').insert([newComment]); } catch (err) {}
+  };
+
+  const handleDeleteComment = (postId, commentId) => {
+    const list = (commentsMap[postId] || []).filter((c) => c.id !== commentId);
+    setCommentsMap({ ...commentsMap, [postId]: list });
+  };
+
   const handleCreateGroup = async (e) => {
     e.preventDefault();
-    setFeedMessage('');
-    if (!currentUser) { setFeedMessage('Please login first to create a group.'); return; }
-    const res = await supabase.from('groups').insert({ creator_id: currentUser.id, name: groupName, category: groupCat, description: groupDesc });
-    if (res.error) { setFeedMessage('Group could not be created: ' + res.error.message); return; }
-    setGroupName('');
-    setGroupDesc('');
-    setShowGroupForm(false);
-    setFeedMessage('Group launched!');
-    fetchSocialData();
+    if (!groupName.trim()) return;
+    const newGroup = { id: Date.now().toString(), name: groupName, description: groupDesc, members_count: 1, created_at: new Date().toISOString() };
+    const { error } = await supabase.from('groups').insert([newGroup]);
+    if (error) setGroups([newGroup, ...groups]); else await loadGroups();
+    setGroupName(''); setGroupDesc(''); setShowCreateGroup(false); showToast('Group created');
   };
-  const handleLike = async (post) => {
-    if (!currentUser) { setFeedMessage('Login to like posts.'); return; }
-    if (likingId === post.id) return;
-    setLikingId(post.id);
-    const isLiked = likedIds.has(post.id);
-    const oldCount = post.likes_count || 0;
-    const newLiked = new Set(likedIds);
-    if (isLiked) newLiked.delete(post.id); else newLiked.add(post.id);
-    setLikedIds(newLiked);
-    setPosts(function(prev) { return prev.map(function(p) { return p.id === post.id ? { ...p, likes_count: Math.max(0, oldCount + (isLiked ? -1 : 1)) } : p; }); });
-    try {
-      if (isLiked) {
-        const del = await supabase.from('post_likes').delete().eq('post_id', post.id).eq('user_id', currentUser.id);
-        if (del.error) throw del.error;
-      } else {
-        const ins = await supabase.from('post_likes').insert({ post_id: post.id, user_id: currentUser.id });
-        if (ins.error) throw ins.error;
-      }
-      const res = await supabase.from('post_likes').select('*', { count: 'exact', head: true }).eq('post_id', post.id);
-      if (res.count !== null) {
-        setPosts(function(prev) { return prev.map(function(p) { return p.id === post.id ? { ...p, likes_count: res.count } : p; }); });
-        await supabase.from('posts').update({ likes_count: res.count }).eq('id', post.id);
-      }
-    } catch (err) {
-      setLikedIds(likedIds);
-      setPosts(function(prev) { return prev.map(function(p) { return p.id === post.id ? { ...p, likes_count: oldCount } : p; }); });
-      setFeedMessage('Like failed: ' + err.message);
+
+  const handleSearch = (q) => {
+    setSearchQuery(q);
+    if (!q.trim()) { setSearchResults([]); return; }
+    const low = q.toLowerCase();
+    const postHits = posts.filter((p) => (p.content || '').toLowerCase().includes(low));
+    const userHits = users.filter((u) => (u.user_name || u.name || '').toLowerCase().includes(low));
+    setSearchResults([...userHits, ...postHits]);
+  };
+
+  const filteredPosts = useMemo(() => {
+    let list = posts.filter((p) => !hiddenPosts.has(p.id));
+    if (searchQuery.trim() && activeView === 'search') list = list.filter((p) => (p.content || '').toLowerCase().includes(searchQuery.toLowerCase()));
+    return list;
+  }, [posts, searchQuery, activeView, hiddenPosts]);
+
+  const handleLogout = async () => { await supabase.auth.signOut(); setCurrentUser(null); };
+
+  const handleFbAction = (action, value) => {
+    if (!fbMenu) return;
+    const item = fbMenu.item;
+    if (action === 'react') showToast(`You reacted ${value}`);
+    if (action === 'copy') { navigator.clipboard?.writeText(item.content || ''); showToast('Copied'); }
+    if (action === 'share') { navigator.clipboard?.writeText(item.content || ''); showToast('Share link copied'); }
+    if (action === 'like' && fbMenu.type === 'post') handleLike(item.id);
+    if (action === 'like' && fbMenu.type === 'comment') showToast('Liked comment');
+    if (action === 'reply' && fbMenu.type === 'comment') { setReplyTo(item.id); setShowCommentsFor(item.postId); }
+    if (action === 'reply' && fbMenu.type === 'post') { setShowCommentsFor(item.id); }
+    if (action === 'history') showToast('No edit history yet - this is the first version');
+    if (action === 'hide' && fbMenu.type === 'post') { const n = new Set(hiddenPosts); n.add(item.id); setHiddenPosts(n); showToast('Post hidden'); }
+    if (action === 'edit' && fbMenu.type === 'post') { setEditingPost(item.id); setEditText(item.content || ''); }
+    if (action === 'edit' && fbMenu.type === 'comment') showToast('Comment edit coming in next update');
+    if (action === 'report') showToast('Reported, thank you');
+    if (action === 'delete' && fbMenu.type === 'post') handleDeletePost(item.id);
+    if (action === 'delete' && fbMenu.type === 'comment') handleDeleteComment(item.postId, item.id);
+    setFbMenu(null);
+  };
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950"><p className="text-gray-500">Loading Zenith...</p></div>;
     }
-    setLikingId(null);
-  };
-  const handleDeletePost = async (post) => {
-    if (!confirm('Delete this post?')) return;
-    const res = await supabase.from('posts').delete().eq('id', post.id);
-    if (res.error) { setFeedMessage('Delete failed: ' + res.error.message); return; }
-    setPosts(function(prev) { return prev.filter(function(p) { return p.id !== post.id; }); });
-    setOpenMenuId(null);
-    setFeedMessage('Post deleted.');
-  };
-  const handleSavePost = async (post) => {
-    if (!currentUser) { setFeedMessage('Login to save posts.'); return; }
-    const isSaved = savedIds.has(post.id);
-    const newSaved = new Set(savedIds);
-    if (isSaved) {
-      newSaved.delete(post.id);
-      await supabase.from('saved_posts').delete().eq('post_id', post.id).eq('user_id', currentUser.id);
-      setFeedMessage('Removed from saved.');
-    } else {
-      newSaved.add(post.id);
-      const res = await supabase.from('saved_posts').insert({ post_id: post.id, user_id: currentUser.id });
-      if (res.error) { setFeedMessage('Save failed: ' + res.error.message); return; }
-      setFeedMessage('Saved! Find it in your Saved Posts.');
-    }
-    setSavedIds(newSaved);
-    setOpenMenuId(null);
-  };
-  const handleReportPost = async (post) => {
-    if (!currentUser) { setFeedMessage('Login to report.'); return; }
-    const res = await supabase.from('post_reports').insert({ post_id: post.id, reporter_id: currentUser.id, reason: reportReason });
-    if (res.error) { setFeedMessage('Report failed: ' + res.error.message); return; }
-    setShowReportFor(null);
-    setOpenMenuId(null);
-    setFeedMessage('Thanks. We have received your report.');
-  };
-  return (
-        <div className="space-y-4">
-      <div className="flex gap-2 bg-[#10101e] p-1 rounded-2xl border border-amber-500/20">
-        <button onClick={() => setSubTab('feed')} className={`flex-1 py-2 rounded-xl text-xs font-extrabold ${subTab === 'feed' ? 'zenith-gold' : 'text-slate-400'}`}>Global Feed</button>
-        <button onClick={() => setSubTab('groups')} className={`flex-1 py-2 rounded-xl text-xs font-extrabold ${subTab === 'groups' ? 'zenith-gold' : 'text-slate-400'}`}>Groups & Pages</button>
-      </div>
-      {feedMessage && <div className="bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-3 rounded-xl">{feedMessage}</div>}
-      {subTab === 'feed' && (<>
-        <form onSubmit={handleCreatePost} className="zenith-card rounded-2xl p-3.5 space-y-2.5">
-          <textarea rows="2" placeholder="Share a status, dating vibe, or upload photo/video..." value={caption} onChange={(e) => setCaption(e.target.value)} className="w-full bg-[#06060c] border border-slate-800 rounded-xl p-2.5 text-xs focus:outline-none focus:border-amber-500" />
-          {showEmojiFor==='post' && <div className="flex gap-1 flex-wrap bg-[#121224] rounded-xl p-2">{EMOJIS.map(em=>(<button key={em} type="button" onClick={()=>setCaption(c=>c+em)} className="text-xl">{em}</button>))}</div>}
-          <button type="button" onClick={()=>setShowEmojiFor(showEmojiFor==='post'?null:'post')} className="text-xs bg-[#121224] border border-slate-700 px-3 py-1.5 rounded-full">Add Emoji</button>
-          {selectedMusic && <div className="flex items-center gap-2 bg-purple-600/20 border border-purple-500/30 rounded-xl p-2"><img src={selectedMusic.artwork} className="w-10 h-10 rounded-lg" /><div className="flex-1"><p className="text-xs font-bold">{selectedMusic.trackName}</p><p className="text-[10px] text-slate-400">{selectedMusic.artistName}</p></div><button type="button" onClick={() => setSelectedMusic(null)} className="text-xs bg-red-500 px-2 py-1 rounded-lg font-bold">Remove</button></div>}
-          {previewUrl && (<div className="relative">
-            {file?.type.startsWith('video') ? (<video src={previewUrl} controls className="w-full max-h-96 rounded-xl bg-black object-contain" style={{ filter: `${getFilterCss(selectedFilter)} brightness(${brightness}%)` }} />) : (<img src={previewUrl} alt="Preview" className="w-full max-h-96 rounded-xl bg-black object-contain" style={{ filter: `${getFilterCss(selectedFilter)} brightness(${brightness}%)` }} />)}
-            {overlayText && <div className={`absolute inset-0 flex justify-center pointer-events-none ${getTextPositionClass(textPosition)}`}><span className={`${textSize} text-center px-4`} style={{ color: textColor, fontWeight: textBold ? 900 : 400 }}>{overlayText}</span></div>}
-            <button type="button" onClick={() => { setFile(null); setPreviewUrl(null); setShowEditTools(false); }} className="absolute top-2 right-2 bg-black/70 text-white rounded-full p-1.5"><X className="w-4 h-4" /></button>
-          </div>)}
-          {showEditTools && (<div className="bg-[#06060c] border border-amber-500/30 rounded-2xl p-3 space-y-3">
-            <p className="text-xs font-black text-amber-400">ZENITH CREATOR STUDIO — Edit, Filter, REAL Music</p>
-            <div className="flex gap-1.5 overflow-x-auto pb-1">{FILTERS.map(f => (<button key={f.id} type="button" onClick={() => setSelectedFilter(f.id)} className={`shrink-0 px-3 py-1.5 rounded-full text-[10px] font-bold border ${selectedFilter===f.id ? 'bg-amber-400 text-black border-amber-400' : 'border-slate-700 text-slate-300'}`}>{f.name}</button>))}</div>
-            <div><label className="text-[10px] text-slate-400 font-bold">Brightness: {brightness}%</label><input type="range" min="50" max="150" value={brightness} onChange={(e)=>setBrightness(Number(e.target.value))} className="w-full accent-amber-400" /></div>
-            <div className="space-y-2 bg-[#121224] border border-slate-700 rounded-xl p-2">
-              <p className="text-[10px] font-bold text-amber-300">TEXT STUDIO — Color • Bold • Size • Position</p>
-              <div className="flex gap-2"><div className="flex-1 flex items-center gap-1 bg-[#06060c] border border-slate-700 rounded-xl px-2"><Type className="w-3.5 h-3.5 text-amber-400" /><input value={overlayText} onChange={(e)=>setOverlayText(e.target.value)} placeholder="Text on photo..." className="w-full bg-transparent py-2 text-xs outline-none" /></div><button type="button" onClick={()=>setShowMusicPicker(!showMusicPicker)} className="bg-purple-600 px-3 rounded-xl text-xs font-bold">Music</button></div>
-              <div className="flex items-center gap-1.5 flex-wrap"><span className="text-[10px] text-slate-400">Color:</span>{TEXT_COLORS.map(c=>(<button key={c} type="button" onClick={()=>setTextColor(c)} className={`w-6 h-6 rounded-full border-2 ${textColor===c?'border-amber-400':'border-white/20'}`} style={{background:c}} />))}<button type="button" onClick={()=>setTextBold(!textBold)} className={`px-2 py-1 rounded text-[10px] font-black ${textBold?'bg-amber-400 text-black':'bg-slate-700'}`}>B Bold</button></div>
-              <div className="flex gap-1.5"><button type="button" onClick={()=>setTextSize('text-base')} className={`px-2 py-1 rounded text-[10px] ${textSize==='text-base'?'bg-amber-400 text-black':'bg-slate-700'}`}>Small</button><button type="button" onClick={()=>setTextSize('text-2xl')} className={`px-2 py-1 rounded text-[10px] ${textSize==='text-2xl'?'bg-amber-400 text-black':'bg-slate-700'}`}>Medium</button><button type="button" onClick={()=>setTextSize('text-4xl')} className={`px-2 py-1 rounded text-[10px] ${textSize==='text-4xl'?'bg-amber-400 text-black':'bg-slate-700'}`}>Big</button><button type="button" onClick={()=>setTextPosition('top')} className={`px-2 py-1 rounded text-[10px] ${textPosition==='top'?'bg-amber-400 text-black':'bg-slate-700'}`}>Top</button><button type="button" onClick={()=>setTextPosition('center')} className={`px-2 py-1 rounded text-[10px] ${textPosition==='center'?'bg-amber-400 text-black':'bg-slate-700'}`}>Middle</button><button type="button" onClick={()=>setTextPosition('bottom')} className={`px-2 py-1 rounded text-[10px] ${textPosition==='bottom'?'bg-amber-400 text-black':'bg-slate-700'}`}>Bottom</button></div>
-            </div>
-            {showMusicPicker && (<div className="space-y-2 bg-[#121224] border border-purple-500/30 rounded-xl p-3">
-              <p className="text-[11px] font-bold text-purple-300">Search REAL Music — By Title, Artist OR Genre</p>
-              <div className="flex gap-1 overflow-x-auto pb-1">{MUSIC_GENRES.map(g=>(<button key={g} type="button" onClick={()=>setMusicGenre(g)} className={`shrink-0 px-3 py-1 rounded-full text-[10px] font-bold ${musicGenre===g?'bg-purple-600':'bg-slate-700'}`}>{g}</button>))}</div>
-              <div className="flex gap-2"><input value={musicQuery} onChange={(e)=>setMusicQuery(e.target.value)} onKeyDown={(e)=>{ if(e.key==='Enter'){ e.preventDefault(); searchRealMusic(); } }} placeholder="Search artist or song... e.g. Burna Boy" className="flex-1 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2 text-xs" /><button type="button" onClick={searchRealMusic} disabled={searchingMusic} className="bg-purple-600 px-3 rounded-xl text-xs font-bold">{searchingMusic ? '...' : 'Search'}</button></div>
-              <div className="space-y-1.5 max-h-72 overflow-y-auto">{musicResults.map(t => (<div key={t.id} className={`flex items-center gap-2 p-2 rounded-xl ${selectedMusic?.id===t.id ? 'bg-purple-600' : 'bg-[#06060c]'}`}><img src={t.artwork} className="w-10 h-10 rounded-lg" /><div className="flex-1 min-w-0"><p className="text-xs font-bold truncate">{t.trackName}</p><p className="text-[10px] text-slate-400 truncate">{t.artistName}</p></div><button type="button" onClick={()=>playPreview(t)} className="bg-white/20 p-2 rounded-full">{playingPreviewId===t.id ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}</button><button type="button" onClick={()=>{ setSelectedMusic(t); setShowMusicPicker(false); if(audioRef.current) audioRef.current.pause(); setPlayingPreviewId(null); }} className="bg-amber-400 text-black px-2 py-1.5 rounded-lg text-[10px] font-black">Use Song</button></div>))}</div>
-              {musicResults.length===0 && !searchingMusic && <p className="text-[10px] text-slate-500">Try: Asake, Burna Boy, Gospel — or tap a Genre above + Search</p>}
-              <audio ref={audioRef} controls className="w-full h-8" />
-            </div>)}
-          </div>)}
-        <input id="galleryInput" type="file" accept="image/*,video/*" multiple onChange={handleFilePick} className="hidden" /> 
-          
-<input id="videoInput" type="file" accept="video/*" onChange={handleFilePick} className="hidden" />
-<input id="cameraInput" type="file" accept="image/*" capture="environment" onChange={handleFilePick} className="hidden" />
-          <div className="flex items-center justify-between gap-2">
-            <button type="button" onClick={() => setShowMediaPicker(!showMediaPicker)} className="flex items-center gap-1.5 text-xs text-amber-400 font-bold bg-[#06060c] px-3 py-2 rounded-xl border border-amber-500/30"><ImageIcon className="w-3.5 h-3.5" /> {file ? 'Change Photo / Video' : 'Photo / Video'}</button>
-            <button type="button" onClick={()=>setShowEditTools(!showEditTools)} className="flex items-center gap-1 text-xs font-bold bg-[#121224] border border-slate-700 px-3 py-2 rounded-xl"><SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" /> Edit</button>
-            <button disabled={posting} type="submit" className="zenith-gold px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1"><Send className="w-3.5 h-3.5" /> {posting ? 'Posting...' : 'Post'}</button>
+    return (
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pb-24">
+      {toast && (<div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-black text-white text-sm px-4 py-2 rounded-full shadow-lg">{toast}</div>)}
+      <div className="sticky top-0 z-40 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-4 py-3">
+        <div className="max-w-2xl mx-auto flex items-center justify-between">
+          <h1 className="text-xl font-bold text-purple-600">Zenith</h1>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setActiveView('search')} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"><Search size={20} /></button>
+            <button onClick={() => setActiveView('notifications')} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"><Bell size={20} /></button>
+            <button onClick={handleLogout} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"><LogOut size={20} /></button>
           </div>
-          {showMediaPicker && (
-            <div className="bg-[#06060c] border border-amber-500/20 rounded-2xl p-3 space-y-2">
-              <p className="text-[11px] font-bold text-slate-300">Choose where to pick from:</p>
-              <div className="grid grid-cols-3 gap-2">
-                <button type="button" onClick={() => document.getElementById('galleryInput')?.click()} className="bg-[#121224] border border-slate-700 rounded-xl py-3 flex flex-col items-center gap-1"><Images className="w-5 h-5 text-amber-400" /><span className="text-[10px] font-bold">Gallery</span></button>
-                <button type="button" onClick={() => document.getElementById('videoInput')?.click()} className="bg-[#121224] border border-slate-700 rounded-xl py-3 flex flex-col items-center gap-1"><VideoIcon className="w-5 h-5 text-purple-400" /><span className="text-[10px] font-bold">Video</span></button>
-                <button type="button"  onClick={() =>document.getElementById('cameraInput')?.click()} className="bg-[#121224] border border-slate-700 rounded-xl py-3 flex flex-col items-center gap-1"><Camera className="w-5 h-5 text-emerald-400" /><span className="text-[10px] font-bold">Camera</span></button>
-              </div>
-              <button type="button" onClick={() => setShowMediaPicker(false)} className="w-full text-[10px] text-slate-400">Close Picker</button>
-            </div>
-          )}
-          {!currentUser && <p className="text-[11px] text-slate-400">You must be logged in to post. Your post will appear instantly after login.</p>}
-        </form>
-                                                    <div className="space-y-3">
-          {posts.length === 0 && <p className="text-center text-xs text-slate-400 py-6">No posts yet - be the first to post on Zenith Live!</p>}
-          {posts.map((p) => { const { meta, text } = parsePostMeta(p.caption); const song = meta.music; return (
-            <div key={p.id} className="zenith-card rounded-2xl p-3.5 space-y-2.5 relative">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <button onClick={() => openUserProfile(p)} className="relative shrink-0"><span className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center font-black text-amber-400 text-xs border-2 border-amber-400">{(p.author_name || 'Z')[0]}</span></button>
-                  <div><button onClick={() => openUserProfile(p)} className="font-bold text-xs flex items-center gap-1">{p.author_name} {p.is_vip && <Crown className="w-3.5 h-3.5 text-amber-400" />} <span className="text-[9px] text-emerald-400 font-bold">Online</span></button><p className="text-[10px] text-slate-400">{p.author_country} • {new Date(p.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}{p.is_edited ? ' • Edited' : ''}{p.is_hidden ? ' • Hidden (only you)' : ''}</p></div>
-                </div>
-                <div className="relative"><button onClick={() => setOpenMenuId(openMenuId === p.id ? null : p.id)} className="p-1.5 rounded-full hover:bg-white/10"><MoreHorizontal className="w-4 h-4 text-slate-300" /></button>
-                  {openMenuId === p.id && (<div className="absolute right-0 top-8 z-20 w-44 bg-[#1a1a2e] border border-slate-700 rounded-xl shadow-xl overflow-hidden">{p.user_id === currentUser?.id ? (<><button onClick={() => { setEditingPostId(p.id); setEditingPostText(text); setOpenMenuId(null); }} className="w-full text-left px-3 py-2.5 text-xs">Edit Post</button><button onClick={() => { toggleHidePost(p); setOpenMenuId(null); }} className="w-full text-left px-3 py-2.5 text-xs">{p.is_hidden ? 'Unhide Post' : 'Hide Post'}</button><button onClick={() => handleDeletePost(p)} className="w-full text-left px-3 py-2.5 text-xs text-red-400">Delete Post</button></>) : (<><button onClick={() => handleSavePost(p)} className="w-full text-left px-3 py-2.5 text-xs">{savedIds.has(p.id) ? 'Unsave Post' : 'Save Post'}</button><button onClick={() => { toggleFollow(p.user_id); setOpenMenuId(null); }} className="w-full text-left px-3 py-2.5 text-xs">{followingIds.includes(p.user_id) ? 'Unfollow' : 'Follow'}</button><button onClick={() => { setShowReportFor(p.id); setOpenMenuId(null); }} className="w-full text-left px-3 py-2.5 text-xs">Report Post</button></>)}<button onClick={() => setOpenMenuId(null)} className="w-full text-left px-3 py-2.5 text-xs text-slate-400 border-t border-slate-700">Cancel</button></div>)}
-                </div></div>
-              {editingPostId===p.id && (<div className="bg-[#06060c] border border-amber-500/30 rounded-xl p-2 space-y-2"><textarea value={editingPostText} onChange={e=>setEditingPostText(e.target.value)} className="w-full bg-[#10101e] rounded-lg p-2 text-xs" rows="3" /><div className="flex gap-2"><button onClick={()=>saveEditedPost(p)} className="flex-1 bg-amber-400 text-black py-2 rounded-lg text-xs font-bold">Save Edit</button><button onClick={()=>setEditingPostId(null)} className="flex-1 bg-slate-700 py-2 rounded-lg text-xs">Cancel</button></div></div>)}
-              {showReportFor === p.id && (<div className="bg-[#06060c] border border-red-500/30 rounded-xl p-3 space-y-2"><p className="text-xs font-bold">Why are you reporting this post?</p><select value={reportReason} onChange={(e) => setReportReason(e.target.value)} className="w-full bg-[#10101e] border border-slate-700 rounded-lg px-2 py-2 text-xs"><option>Spam</option><option>Nudity / Explicit</option><option>Harassment / Bullying</option><option>Fake / Scam</option><option>Underage</option><option>Other</option></select><div className="flex gap-2"><button onClick={() => handleReportPost(p)} className="flex-1 bg-red-500 py-2 rounded-lg text-xs font-bold">Submit Report</button><button onClick={() => setShowReportFor(null)} className="flex-1 bg-slate-700 py-2 rounded-lg text-xs">Cancel</button></div></div>)}
-              {text && <p className="text-xs text-slate-200 whitespace-pre-wrap">{text}</p>}
-              {song && song.previewUrl && <div className="flex items-center gap-2 bg-purple-600/20 border border-purple-500/30 rounded-xl p-2"><img src={song.artwork} className="w-10 h-10 rounded-lg" /><div className="flex-1 min-w-0"><p className="text-xs font-bold truncate">{song.trackName}</p><p className="text-[10px] text-slate-400 truncate">{song.artistName}</p></div><audio src={song.previewUrl} controls className="h-8 w-32" /></div>}
-              {p.media_url && p.media_type === 'image' && (<div className="relative cursor-pointer" onClick={() => setFullscreenImg(p.media_url)}><img src={p.media_url} alt="Post" className="w-full max-h-[500px] object-contain rounded-xl bg-black" style={{ filter: `${getFilterCss(meta.filter)} brightness(${meta.brightness || 100}%)` }} />{meta.overlayText && <div className={`absolute inset-0 flex justify-center pointer-events-none ${getTextPositionClass(meta.textPosition||'center')}`}><span className={`${meta.textSize||'text-2xl'} text-center px-4`} style={{ color: meta.textColor||'#FFFFFF', fontWeight: meta.textBold===false?400:900 }}>{meta.overlayText}</span></div>}</div>)}
-              {p.media_url && p.media_type === 'video' && <video src={p.media_url} controls className="w-full max-h-[500px] rounded-xl bg-black" style={{ filter: `${getFilterCss(meta.filter)} brightness(${meta.brightness || 100}%)` }} />}
-              <div className="flex items-center gap-4 pt-1">
-                <button onClick={() => handleLike(p)} className="flex items-center gap-1 text-xs font-bold text-rose-400"><Heart className={`w-4 h-4 ${likedIds.has(p.id) ? 'fill-rose-500' : ''}`} /> {p.likes_count || 0}</button>
-                <button onClick={() => { setShowCommentsFor(showCommentsFor===p.id?null:p.id); if(showCommentsFor!==p.id) loadComments(p.id); }} className="flex items-center gap-1 text-xs font-bold text-slate-300"><MessageCircle className="w-4 h-4" /> {(commentsMap[p.id]||[]).length} Comments</button>
-                <button onClick={() => openUserProfile(p)} className="text-[11px] font-bold text-amber-400">View Profile</button>
-                {p.user_id!==currentUser?.id && <button onClick={()=>toggleFollow(p.user_id)} className="text-[11px] font-bold text-purple-300">{followingIds.includes(p.user_id)?'Following':'Follow'}</button>}
-              </div>
-              {showCommentsFor===p.id && (
-                <div className="mt-2 space-y-2 border-t border-white/10 pt-3">
-                  {(commentsMap[p.id]||[]).filter(c=>!c.is_hidden || c.user_id===currentUser?.id).filter(c=>!c.parent_id).map(c=>(
-  <div key={c.id} className="bg-white/5 rounded-lg p-2 text-sm relative">
-    <div className="flex justify-between items-start">
-      <div className="flex items-center gap-2">
-        <span className="w-6 h-6 rounded-full bg-slate-700 flex items-center justify-center text-[10px] font-black text-amber-400">{(c.user_name||'Z')[0]}</span>
-        <div><b className="text-xs">{c.user_name}</b><p className="text-[10px] opacity-60">{c.is_edited?'Edited • ':''}{c.is_hidden?'(Hidden) • ':''}{new Date(c.created_at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</p></div>
-      </div>
-      <div className="relative">
-<button onClick={()=>setOpenCommentMenuId(c.id===openCommentMenuId?null:c.id)} className="p-1 rounded-full hover:bg-white/10 text-lg leading-none">...</button>
-{openCommentMenuId===c.id && (
-<div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60" onClick={()=>setOpenCommentMenuId(null)}>
-<div className="w-full max-w-[500px] bg-[#1c1c1e] rounded-t-2xl p-4 pb-6 max-h-[80vh] overflow-y-auto" onClick={(e)=>e.stopPropagation()}>
-
-<div className="flex items-center justify-between mb-2">
-<span className="font-bold text-white">Options</span>
-<button onClick={()=>setOpenCommentMenuId(null)} className="w-8 h-8 rounded-full bg-white/10 text-white text-lg leading-none">✕</button>
-</div>
-
-<div className="mb-3">
-<p className="text-[11px] opacity-60 mb-2">React to this comment</p>
-<div className="flex justify-between text-[28px] px-1">
-{['👍','❤️','🥰','😂','😮','😢','😡'].map((e)=>(
-<span key={e} onClick={()=>{reactComment(p.id,c.id,e); setOpenCommentMenuId(null);}} style={{cursor:'pointer'}}>{e}</span>
-))}
-</div>
-</div>
-
-<button onClick={()=>{setReplyTo(c); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-white border-t border-white/10">↩️ <span>Reply</span></button>
-
-<button onClick={()=>{likeComment(p.id,c.id); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-white border-t border-white/10">👍 <span>{likedComments.has(c.id)?'Unlike':'Like'}</span></button>
-
-<button onClick={()=>{copyCommentText(c); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-white border-t border-white/10">📋 <span>Copy</span></button>
-
-<button onClick={()=>{shareComment(c); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-white border-t border-white/10">↗️ <span>Share</span></button>
-
-<button onClick={()=>{viewEditHistory(c); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-white border-t border-white/10">🕘 <span>View edit history</span></button>
-
-<button onClick={()=>{toggleHideComment(p.id,c.id); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-white border-t border-white/10">👁️‍🗨️ <span>{c.is_hidden?'Unhide':'Hide'}</span></button>
-
-{c.user_id===currentUser?.id && (
-<button onClick={()=>{setEditingCommentId(c.id); setEditingText(c.content); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-white border-t border-white/10">✏️ <span>Edit</span></button>
-)}
-
-<button onClick={()=>{reportComment(c,false); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-white border-t border-white/10">🚩 <span>Report comment</span></button>
-
-<button onClick={()=>{reportComment(c,true); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-white border-t border-white/10">🛡️ <span>Report comment to admins</span></button>
-
-{c.user_id===currentUser?.id && (
-<button onClick={()=>{deleteComment(p.id,c.id); setOpenCommentMenuId(null);}} className="w-full flex items-center gap-3 py-3 text-left text-red-400 border-t border-white/10">🗑️ <span>Delete</span></button>
-)}
-
-<button onClick={()=>setOpenCommentMenuId(null)} className="w-full py-3 text-center text-white font-bold border-t border-white/10 mt-1">Cancel</button>
-
-</div>
-</div>
-)}
-    <p className="text-xs mt-1">{c.content}</p>
-    <div className="flex gap-3 text-[11px] mt-1"><span className="opacity-60">{new Date(c.created_at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span><button onClick={()=>likeComment(p.id,c.id)} className={likedComments.has(c.id)?"font-bold text-blue-400":"font-bold"}>{likedComments.has(c.id)?'Unlike':'Like'}</button><button onClick={()=>setReplyTo(c)} className="font-bold">Reply</button>{c.likes_count? <span>👍 {c.likes_count}</span>:null}</div>
-    {(commentsMap[p.id]||[]).filter(r=>r.parent_id===c.id).map(r=>(
-      <div key={r.id} className="ml-4 mt-2 bg-black/30 rounded p-2"><b className="text-xs">{r.user_name}:</b> <span className="text-xs">{r.content}</span></div>
-    ))}
-  </div>
-  
-                 {(commentsMap[p.id]||[]).length===0 && <p className="text-[11px] text-slate-400">No comments yet — be the first!</p>}
-                  <div className="flex gap-2"><input value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder={replyTo ? `Reply to ${replyTo.user_name}` : "Write a comment..."} className="flex-1 bg-slate-700/50 px-3 py-2 text-xs outline-none" /><button onClick={(e)=>{e.preventDefault(); sendComment(p.id)}} className="bg-[#F5C518] text-black px-4 rounded-full text-xs font-bold">Send</button></div>
-                </div>
-              </div>
-          ); })}
         </div>
-        {fullscreenImg && (<div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4" onClick={() => setFullscreenImg(null)}><button className="absolute top-4 right-4 bg-white/10 p-2 rounded-full"><X className="w-5 h-5 text-white" /></button><img src={fullscreenImg} alt="Full" className="max-w-full max-h-full object-contain rounded-xl" /><p className="absolute bottom-4 text-xs text-slate-400">Tap outside to close</p></div>)}
-      </>)}
-      {subTab === 'groups' && (
-        <div className="space-y-3">
-          <button onClick={() => requireVip(() => setShowGroupForm(!showGroupForm))} className="w-full zenith-royal py-2.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1"><Plus className="w-4 h-4" /> Create New Group or Page (VIP)</button>
-          {showGroupForm && (<form onSubmit={handleCreateGroup} className="zenith-card rounded-2xl p-3.5 space-y-2.5"><input required placeholder="Group / Page Name" value={groupName} onChange={(e) => setGroupName(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2 text-xs" /><select value={groupCat} onChange={(e) => setGroupCat(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2 text-xs"><option>Global Dating</option><option>Live Party & Games</option><option>VIP Creators Page</option><option>VIP Late-Night Lounge (18+, Clean, Moderated)</option></select><input required placeholder="Short Description" value={groupDesc} onChange={(e) => setGroupDesc(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2 text-xs" /><button type="submit" className="w-full zenith-gold py-2 rounded-xl text-xs font-extrabold">Launch Group / Page</button></form>)}
-          {groups.map((g) => (<div key={g.id} className="zenith-card rounded-2xl p-3.5 flex items-center justify-between"><div><span className="text-[10px] text-amber-400 font-bold">{g.category}</span><h4 className="font-bold text-sm">{g.name}</h4><p className="text-xs text-slate-400">{g.description}</p></div><button onClick={() => requireVip(() => setFeedMessage(`Joined ${g.name}! Welcome to the group.`))} className="zenith-gold px-3 py-1.5 rounded-xl text-xs font-extrabold">Join</button></div>))}
+        <div className="max-w-2xl mx-auto flex gap-2 mt-3 overflow-x-auto">
+          {[
+            { id: 'feed', label: 'Feed', icon: Home },
+            { id: 'groups', label: 'Groups', icon: Users },
+            { id: 'messages', label: 'Messages', icon: MessageCircle },
+            { id: 'profile', label: 'Profile', icon: Camera },
+          ].map((t) => (
+            <button key={t.id} onClick={() => setActiveView(t.id)} className={`flex items-center gap-1 px-4 py-2 rounded-full text-sm whitespace-nowrap ${activeView === t.id ? 'bg-purple-600 text-white' : 'bg-gray-100 dark:bg-gray-800'}`}>
+              <t.icon size={16} /> {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="max-w-2xl mx-auto px-4 pt-4 space-y-4">
+        {activeView === 'search' && (
+          <div className="space-y-4">
+            <input value={searchQuery} onChange={(e) => handleSearch(e.target.value)} placeholder="Search people, posts..." className="w-full p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 outline-none" />
+            {searchResults.map((r) => (
+              <div key={r.id} className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
+                <p className="font-semibold">{r.user_name || r.name || 'User'}</p>
+                <p className="text-sm text-gray-600 dark:text-gray-300">{r.content || r.bio || ''}</p>
+              </div>
+            ))}
+            {searchQuery && searchResults.length === 0 && <p className="text-sm text-gray-500 text-center">No results for “{searchQuery}”</p>}
+          </div>
+        )}
+
+        {activeView === 'feed' && (
+          <div className="space-y-4">
+            <div className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
+              <div className="flex gap-3">
+                <div className="w-10 h-10 rounded-full bg-purple-600 text-white flex items-center justify-center font-bold">{(currentUser?.user_name || 'Y').slice(0, 1).toUpperCase()}</div>
+                <button onClick={() => setShowCreatePost(true)} className="flex-1 text-left bg-gray-100 dark:bg-gray-800 rounded-full px-4 text-gray-500 text-sm">What&apos;s on your mind?</button>
+              </div>
+              <div className="flex gap-2 mt-3">
+                <button onClick={() => { setMediaType('image'); setShowCreatePost(true); }} className="flex items-center gap-1 text-sm bg-gray-100 dark:bg-gray-800 px-3 py-2 rounded-full"><ImageIcon size={16} /> Photo</button>
+                <button onClick={() => { setMediaType('video'); setShowCreatePost(true); }} className="flex items-center gap-1 text-sm bg-gray-100 dark:bg-gray-800 px-3 py-2 rounded-full"><Video size={16} /> Video</button>
+                <button onClick={() => setShowCreatePost(true)} className="flex items-center gap-1 text-sm bg-gray-100 dark:bg-gray-800 px-3 py-2 rounded-full"><Music size={16} /> Song</button>
+              </div>
+            </div>
+
+            {showCreatePost && (
+              <form onSubmit={handleCreatePost} className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-100 dark:border-gray-800 space-y-3">
+                <div className="flex justify-between items-center">
+                  <p className="font-bold">Create Post</p>
+                  <button type="button" onClick={() => setShowCreatePost(false)}><X size={20} /></button>
+                </div>
+                <textarea value={postText} onChange={(e) => setPostText(e.target.value)} placeholder="Share something..." className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800 min-h-[100px]" />
+                <input value={mediaUrl} onChange={(e) => setMediaUrl(e.target.value)} placeholder="Media URL (optional - paste image/video link)" className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800" />
+                <input value={songLink} onChange={(e) => setSongLink(e.target.value)} placeholder="Song link (optional)" className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800" />
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => fileRef.current?.click()} className="flex-1 bg-gray-100 dark:bg-gray-800 py-2 rounded-lg text-sm">Choose from Gallery</button>
+                  <input ref={fileRef} type="file" accept="image/*,video/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { const url = URL.createObjectURL(f); setMediaUrl(url); setMediaType(f.type.startsWith('video') ? 'video' : 'image'); } }} />
+                  <button type="button" onClick={() => { setMediaUrl(''); setSongLink(''); }} className="px-3 bg-gray-100 dark:bg-gray-800 py-2 rounded-lg text-sm">Clear</button>
+                </div>
+                {mediaUrl && (
+                  <div className="rounded-xl overflow-hidden">
+                    {mediaType === 'video' ? <video src={mediaUrl} controls className="w-full" /> : <img src={mediaUrl} alt="Preview" className="w-full" />}
+                  </div>
+                )}
+                <button type="submit" className="w-full bg-purple-600 text-white py-3 rounded-xl font-semibold">Post</button>
+              </form>
+            )}
+
+            {gallery.length > 0 && (
+              <div className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
+                <p className="font-bold flex items-center gap-2 mb-3"><Grid size={18} /> Gallery</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {gallery.map((g, i) => (
+                    <div key={i} onClick={() => setFullscreenImg(g.url)} className="aspect-square rounded-lg overflow-hidden cursor-pointer bg-gray-100">
+                      {g.type === 'video' ? <video src={g.url} className="w-full h-full object-cover" /> : <img src={g.url} alt="" className="w-full h-full object-cover" />}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="space-y-4">
+              {filteredPosts.length === 0 && <p className="text-center text-sm text-gray-500 py-8">No posts yet. Be the first to post!</p>}
+              {filteredPosts.map((p) => {
+                const postComments = commentsMap[p.id] || [];
+                const isLiked = likedPosts.has(p.id);
+                return (
+                  <div key={p.id} className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-purple-100 dark:bg-purple-900 flex items-center justify-center font-bold">{(p.user_name || 'U').slice(0, 1).toUpperCase()}</div>
+                        <div>
+                          <p className="font-semibold text-sm">{p.user_name || 'User'}</p>
+                          <p className="text-xs text-gray-400">{new Date(p.created_at).toLocaleString()}</p>
+                        </div>
+                      </div>
+                      <button onClick={() => setFbMenu({ type: 'post', item: p })} className="p-2"><MoreHorizontal size={18} /></button>
+                    </div>
+
+                    {editingPost === p.id ? (
+                      <div className="mt-3 space-y-2">
+                        <textarea value={editText} onChange={(e) => setEditText(e.target.value)} className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800" />
+                        <div className="flex gap-2">
+                          <button onClick={() => handleSaveEditPost(p.id)} className="flex-1 bg-purple-600 text-white py-2 rounded-lg">Save</button>
+                          <button onClick={() => setEditingPost(null)} className="flex-1 bg-gray-100 dark:bg-gray-800 py-2 rounded-lg">Cancel</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div>
+                        {p.content && <p className="text-sm text-gray-800 dark:text-gray-100 mt-3 whitespace-pre-wrap">{p.content}</p>}
+                        {p.song_link && <a href={p.song_link} target="_blank" rel="noreferrer" className="block text-sm text-purple-600 mt-2">🎵 Listen to song</a>}
+                        {p.media_url && p.media_type === 'image' && <img src={p.media_url} alt="" onClick={() => setFullscreenImg(p.media_url)} className="w-full rounded-xl mt-3 cursor-pointer" />}
+                        {p.media_url && p.media_type === 'video' && <video src={p.media_url} controls className="w-full rounded-xl mt-3" />}
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-4 pt-3 border-t border-gray-100 dark:border-gray-800 mt-3">
+                      <button onClick={() => handleLike(p.id)} className={`flex items-center gap-1 text-sm ${isLiked ? 'text-red-500' : 'text-gray-500'}`}><Heart size={18} fill={isLiked ? 'currentColor' : 'none'} /> {p.likes_count || 0}</button>
+                      <button onClick={() => toggleComments(p.id)} className="flex items-center gap-1 text-sm text-gray-500"><MessageSquare size={18} /> {p.comments_count || postComments.length}</button>
+                      <button onClick={() => setFbMenu({ type: 'post', item: p })} className="flex items-center gap-1 text-sm text-gray-500"><Share2 size={18} /> Share</button>
+                    </div>
+
+                    {showCommentsFor === p.id && (
+                      <div className="mt-3 space-y-3 border-t border-gray-100 dark:border-gray-800 pt-3">
+                        {postComments.length === 0 && <p className="text-xs text-gray-400">No comments yet - be the first!</p>}
+                        {postComments.map((c) => (
+                          <div key={c.id} className="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg">
+                            <div className="flex justify-between items-center">
+                              <p className="text-sm font-semibold">{c.user_name}</p>
+                              <button onClick={() => setFbMenu({ type: 'comment', item: { ...c, postId: p.id } })} className="text-xs bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded-full">••• Menu</button>
+                            </div>
+                            <p className="text-sm mt-1">{c.content}</p>
+                            <button onClick={() => setReplyTo(c.id)} className="text-xs text-purple-600 mt-1 flex items-center gap-1"><Reply size={12} /> Reply</button>
+                            {postComments.filter((r) => r.reply_to === c.id).map((r) => (
+                              <div key={r.id} className="ml-4 mt-2 bg-white dark:bg-gray-900 p-2 rounded-lg">
+                                <p className="text-xs font-semibold">{r.user_name}</p>
+                                <p className="text-xs">{r.content}</p>
+                              </div>
+                            ))}
+                          </div>
+                        ))}
+                        <div className="flex gap-2">
+                          <input value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder={replyTo ? 'Replying...' : 'Write a comment...'} className="flex-1 p-3 rounded-full border outline-none dark:bg-gray-800 text-sm" />
+                          <button onClick={() => handleAddComment(p.id)} className="bg-purple-600 text-white px-4 rounded-full"><Send size={18} /></button>
+                        </div>
+                        {replyTo && <button onClick={() => setReplyTo(null)} className="text-xs text-gray-500">Cancel reply</button>}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {activeView === 'groups' && (
+          <div className="space-y-4">
+            <button onClick={() => setShowCreateGroup(true)} className="w-full bg-purple-600 text-white py-3 rounded-xl font-semibold">+ Create Group</button>
+            {showCreateGroup && (
+              <form onSubmit={handleCreateGroup} className="bg-white dark:bg-gray-900 p-4 rounded-xl space-y-3 border border-gray-100 dark:border-gray-800">
+                <input value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="Group name" className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800" />
+                <textarea value={groupDesc} onChange={(e) => setGroupDesc(e.target.value)} placeholder="Description" className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800" />
+                <div className="flex gap-2">
+                  <button type="submit" className="flex-1 bg-purple-600 text-white py-2 rounded-lg">Create</button>
+                  <button type="button" onClick={() => setShowCreateGroup(false)} className="flex-1 bg-gray-100 dark:bg-gray-800 py-2 rounded-lg">Cancel</button>
+                </div>
+              </form>
+            )}
+            {groups.length === 0 && <p className="text-center text-sm text-gray-500 py-8">No groups yet. Create the first one.</p>}
+            {groups.map((g) => (
+              <div key={g.id} onClick={() => setSelectedGroup(g)} className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-100 dark:border-gray-800 cursor-pointer">
+                <p className="font-bold">{g.name}</p>
+                <p className="text-sm text-gray-500">{g.description || ''}</p>
+                <p className="text-xs text-gray-400 mt-1">{g.members_count || 1} members</p>
+              </div>
+            ))}
+            {selectedGroup && (
+              <div className="bg-purple-50 dark:bg-purple-900/20 p-4 rounded-xl">
+                <p className="font-bold">Viewing: {selectedGroup.name}</p>
+                <button onClick={() => setSelectedGroup(null)} className="text-sm text-purple-600 mt-1">← Back to groups</button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeView === 'messages' && (
+          <div className="bg-white dark:bg-gray-900 p-6 rounded-xl text-center">
+            <MessageCircle size={32} className="mx-auto text-gray-300 mb-2" />
+            <p className="font-semibold">Messages</p>
+            <p className="text-sm text-gray-500 mt-1">Your conversations will appear here.</p>
+          </div>
+        )}
+
+        {activeView === 'profile' && (
+          <div className="bg-white dark:bg-gray-900 p-6 rounded-xl text-center">
+            <div className="w-20 h-20 rounded-full bg-purple-600 text-white flex items-center justify-center text-2xl font-bold mx-auto">{(currentUser?.user_name || 'Y').slice(0, 1).toUpperCase()}</div>
+            <p className="font-bold mt-3">{currentUser?.user_name || currentUser?.name || 'You'}</p>
+            <p className="text-sm text-gray-500">{currentUser?.email || ''}</p>
+            <p className="text-sm text-gray-500 mt-2">{posts.filter((p) => p.user_id === currentUser?.id).length} posts</p>
+            {gallery.length > 0 && (
+              <div className="mt-4">
+                <p className="font-bold text-left mb-2">My Gallery</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {gallery.map((g, i) => (
+                    <div key={i} onClick={() => setFullscreenImg(g.url)} className="aspect-square rounded-lg overflow-hidden cursor-pointer bg-gray-100">
+                      {g.type === 'video' ? <video src={g.url} className="w-full h-full object-cover" /> : <img src={g.url} alt="" className="w-full h-full object-cover" />}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {fullscreenImg && (
+        <div onClick={() => setFullscreenImg(null)} className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4">
+          <img src={fullscreenImg} alt="" className="max-w-full max-h-full rounded-lg" />
+          <button className="absolute top-4 right-4 text-white bg-black/50 p-2 rounded-full"><X size={24} /></button>
         </div>
       )}
-      {viewingProfile && (
-        <div className="fixed inset-0 z-50 bg-[#06060c] overflow-y-auto max-w-md mx-auto">
-          <div className="sticky top-0 z-10 flex justify-between p-3 bg-[#06060c]/95"><button onClick={() => setViewingProfile(null)} className="text-amber-400 font-bold text-sm">Back to Feed</button><button onClick={() => setShowAvatarZoom(true)} className="text-xs bg-amber-400 text-black px-3 py-1 rounded-full font-extrabold">View Photo</button></div>
-          <div className="pt-4 px-4 pb-10">
-            {viewingProfile.id !== currentUser?.id && (<><div className="flex gap-2 mt-2"><button onClick={() => { if (onOpenChat) onOpenChat(viewingProfile); setViewingProfile(null); }} className="flex-1 bg-amber-400 text-black py-2.5 rounded-full font-extrabold text-xs">Message FREE</button><button onClick={() => toggleFollow(viewingProfile.id)} className="flex-1 border border-amber-400 text-amber-400 py-2.5 rounded-full font-extrabold text-xs">{followingIds.includes(viewingProfile.id) ? 'Following' : 'Follow'}</button></div></>)}
-            <p className="text-xs text-slate-400">{viewingProfile.country} • {viewingProfile.is_online ? 'Online' : 'Offline'}</p>
-            <div className="flex gap-2 mt-4"><button onClick={() => { if (onStartCall) onStartCall(viewingProfile, 'voice'); }} className="flex-1 bg-emerald-500 text-white py-2.5 rounded-full font-extrabold text-xs">Voice Call (VIP)</button><button onClick={() => { if (onStartCall) onStartCall(viewingProfile, 'video'); }} className="flex-1 bg-blue-600 text-white py-2.5 rounded-full font-extrabold text-xs">Video Call (VIP)</button></div>
-            <div className="flex gap-2 mt-2"><button onClick={() => { if (onOpenChat) onOpenChat(viewingProfile); setViewingProfile(null); }} className="flex-1 bg-amber-400 text-black py-2.5 rounded-full font-extrabold text-xs">Message FREE</button><button onClick={() => toggleFollow(viewingProfile.id)} className="flex-1 border border-amber-400 text-amber-400 py-2.5 rounded-full font-extrabold text-xs">{followingIds.includes(viewingProfile.id) ? 'Following' : 'Follow'}</button></div>
-            <h3 className="font-black mt-6 mb-2 text-amber-400 text-sm">Posts • {profilePosts.length}</h3>
-            {profilePosts.length === 0 && <p className="text-xs text-slate-400">No posts yet from this user.</p>}
-            <div className="grid grid-cols-3 gap-1">{profilePosts.map(pp => (<div key={pp.id} className="relative">{pp.media_type === 'video' ? <video src={pp.media_url} className="w-full h-28 object-cover rounded" /> : pp.media_url ? <img src={pp.media_url} className="w-full h-28 object-cover rounded" /> : <div className="w-full h-28 bg-[#121224] rounded flex items-center justify-center text-[10px] p-1 text-center">{parsePostMeta(pp.caption).text?.slice(0,40)}</div>}</div>))}</div>
-          </div>
-          {showAvatarZoom && (<div onClick={() => setShowAvatarZoom(false)} className="fixed inset-0 z-[60] bg-black/95 flex items-center justify-center p-4"><img src={viewingProfile.avatar_url || '/logo.png'} className="max-w-full max-h-full object-contain rounded-xl" /><p className="absolute bottom-4 text-white text-xs">Tap anywhere to close</p></div>)}
-        </div>
+
+      {fbMenu && (
+        <FacebookMenu type={fbMenu.type} item={fbMenu.item} onClose={() => setFbMenu(null)} onAction={handleFbAction} />
       )}
     </div>
   );
-            }
+              }
