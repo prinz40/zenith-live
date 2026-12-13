@@ -266,18 +266,72 @@ const getFilterStyle = () => {
                     </div>
                   )}
                 </div>
+{/* ===== PASTE 1B - COMPOSER MUSIC + TEXT STUDIO ===== */}
+{/* TEXT STUDIO */}
+<div style={{ border: '1px solid #333', borderRadius: 12, padding: 12, marginTop: 12, background: '#111' }}>
+  <b style={{ color: '#FFD700' }}>✍️ Text Studio</b>
+  <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+    {['#FFFFFF','#FFD700','#FF4444','#00E676','#4D9FFF','#FF69B4','#000000'].map(c => (
+      <button key={c} onClick={() => setPostTextStyle({...postTextStyle, color: c})} style={{ width: 28, height: 28, borderRadius: '50%', background: c, border: postTextStyle.color === c ? '3px solid #FFD700' : '1px solid #555' }} />
+    ))}
+  </div>
+  <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+    {['Small','Medium','Big','Huge'].map(s => (
+      <button key={s} onClick={() => setPostTextStyle({...postTextStyle, size: s})} style={{ padding: '5px 10px', borderRadius: 20, background: postTextStyle.size === s ? '#FFD700' : '#222', color: postTextStyle.size === s ? '#000' : '#fff', border: 'none' }}>{s}</button>
+    ))}
+    {['Left','Center','Right'].map(a => (
+      <button key={a} onClick={() => setPostTextStyle({...postTextStyle, align: a})} style={{ padding: '5px 10px', borderRadius: 20, background: postTextStyle.align === a ? '#FFD700' : '#222', color: postTextStyle.align === a ? '#000' : '#fff', border: 'none' }}>{a}</button>
+    ))}
+    <button onClick={() => setPostTextStyle({...postTextStyle, bold: !postTextStyle.bold})} style={{ padding: '5px 10px', borderRadius: 20, background: postTextStyle.bold ? '#FFD700' : '#222', color: postTextStyle.bold ? '#000' : '#fff', border: 'none' }}>Bold</button>
+  </div>
+  <div style={{ marginTop: 8, color: postTextStyle.color, textAlign: postTextStyle.align.toLowerCase(), fontSize: postTextStyle.size === 'Small' ? 14 : postTextStyle.size === 'Medium' ? 20 : postTextStyle.size === 'Big' ? 28 : 36, fontWeight: postTextStyle.bold ? 'bold' : 'normal', textShadow: postTextStyle.shadow ? '2px 2px 4px #000' : 'none' }}>
+    Preview: Let's vibe together
+  </div>
+  {/* FILTERS */}
+  <div style={{ marginTop: 10 }}>
+    <b style={{ color: '#fff', fontSize: 13 }}>🎨 Filters</b>
+    <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+      {['Original','Zenith Gold','Royal Blue','Vintage','Bright'].map(f => (
+        <button key={f} onClick={() => setPostFilter(f)} style={{ padding: '5px 10px', borderRadius: 20, background: postFilter === f ? '#FFD700' : '#222', color: postFilter === f ? '#000' : '#fff', border: 'none', fontSize: 12 }}>{f}</button>
+      ))}
+    </div>
+    <label style={{ color: '#aaa', fontSize: 12 }}>Brightness: {postBrightness}%</label>
+    <input type="range" min="50" max="150" value={postBrightness} onChange={(e) => setPostBrightness(e.target.value)} style={{ width: '100%' }} />
+  </div>
+</div>
 
-                {/* MUSIC SEARCH */}
-                <div className="space-y-2">
-                  <input value={musicQuery} onChange={(e) => handleMusicSearch(e.target.value)} placeholder="🔍 Search music - e.g. Asake, Burna Boy, Rema..." className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800" />
-                  {musicResults.map((m) => (
-                    <button key={m.id} type="button" onClick={() => { setSongLink(m.link); setMusicQuery(m.title + ' - ' + m.artist); setMusicResults([]); showToast('Song selected'); }} className="w-full text-left p-3 rounded-lg bg-gray-50 dark:bg-gray-800 flex justify-between">
-                      <span className="text-sm"><b>{m.title}</b> — {m.artist}</span><span className="text-xs text-purple-600">Select</span>
-                    </button>
-                  ))}
-                  {songLink && <p className="text-xs text-purple-600">Selected: {musicQuery} — <button type="button" onClick={() => { setSongLink(''); setMusicQuery(''); }} className="underline">Remove</button></p>}
-                </div>
+{/* MUSIC SEARCH - PROFESSIONAL */}
+<div style={{ border: '1px solid #333', borderRadius: 12, padding: 12, marginTop: 12, background: '#111' }}>
+  <b style={{ color: '#FFD700' }}>🎵 Music Search</b>
+  <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+    <input value={musicQuery} onChange={(e) => setMusicQuery(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && searchRealMusic()} placeholder="Search Davido, Burna Boy, Asake..." style={{ flex: 1, padding: 10, borderRadius: 20, border: '1px solid #444', background: '#000', color: '#fff' }} />
+    <button onClick={searchRealMusic} style={{ padding: '10px 16px', borderRadius: 20, background: '#FFD700', color: '#000', border: 'none', fontWeight: 'bold' }}>{musicLoading ? '...' : 'Search'}</button>
+  </div>
 
+  {selectedMusic && (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, background: '#222', padding: 8, borderRadius: 10 }}>
+      {selectedMusic.cover ? <img src={selectedMusic.cover} style={{ width: 48, height: 48, borderRadius: 8 }} /> : null}
+      <div style={{ flex: 1 }}><b style={{ color: '#fff' }}>{selectedMusic.title}</b><div style={{ color: '#aaa', fontSize: 12 }}>{selectedMusic.artist}</div></div>
+      <button onClick={() => togglePreview(selectedMusic)} style={{ background: '#FFD700', border: 'none', borderRadius: '50%', width: 36, height: 36 }}>{playingId === selectedMusic.id ? '⏸️' : '▶️'}</button>
+      <button onClick={() => setSelectedMusic(null)} style={{ background: 'transparent', border: 'none', color: '#fff' }}>✕</button>
+    </div>
+  )}
+
+  <div style={{ marginTop: 10 }}>
+    {musicResults.map((song) => (
+      <div key={song.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 8, borderBottom: '1px solid #222' }}>
+        {song.cover ? <img src={song.cover} style={{ width: 52, height: 52, borderRadius: 8 }} /> : <div style={{ width: 52, height: 52, background: '#333', borderRadius: 8 }} />}
+        <div style={{ flex: 1 }}><b style={{ color: '#fff', fontSize: 14 }}>{song.title}</b><div style={{ color: '#aaa', fontSize: 12 }}>{song.artist} • {song.genre}</div>
+        {playingId === song.id && <div style={{ color: '#FFD700', fontSize: 11 }}>▶ Playing {previewProgress}s / 30s ———</div>}
+        </div>
+        <button onClick={() => togglePreview(song)} style={{ background: '#333', color: '#fff', border: 'none', borderRadius: '50%', width: 36, height: 36 }}>{playingId === song.id ? '⏸️' : '▶️'}</button>
+        <button onClick={() => useThisSong(song)} style={{ background: '#FFD700', color: '#000', border: 'none', borderRadius: 20, padding: '7px 12px', fontWeight: 'bold', fontSize: 12 }}>Use Song</button>
+      </div>
+    ))}
+    {!musicLoading && musicQuery && musicResults.length === 0 && <div style={{ color: '#aaa', padding: 10 }}>No results. Try another artist.</div>}
+  </div>
+</div>
+{/* ===== END 1B ===== */}
                 <button onClick={handleCreatePost} className="w-full bg-purple-600 text-white py-3 rounded-xl font-semibold">Post</button>
               </div>
             )}
