@@ -34,17 +34,78 @@ export default function SocialHub() {
     { id: '2', text: 'Your post got a new like', time: '5m ago', read: false },
   ]);
 
-  // FIX 2: MUSIC SEARCH
-  const [musicQuery, setMusicQuery] = useState('');
-  const [musicResults, setMusicResults] = useState([]);
-  const MUSIC_LIBRARY = [
-    { id: '1', title: 'Calm Down', artist: 'Rema', link: 'https://open.spotify.com/search/Calm%20Down%20Rema' },
-    { id: '2', title: 'Essence', artist: 'Wizkid ft. Tems', link: 'https://open.spotify.com/search/Essence%20Wizkid' },
-    { id: '3', title: 'Unavailable', artist: 'Davido', link: 'https://open.spotify.com/search/Unavailable%20Davido' },
-    { id: '4', title: 'Rush', artist: 'Ayra Starr', link: 'https://open.spotify.com/search/Rush%20Ayra%20Starr' },
-    { id: '5', title: 'Lonely At The Top', artist: 'Asake', link: 'https://open.spotify.com/search/Lonely%20At%20The%20Top%20Asake' },
-    { id: '6', title: 'City Boys', artist: 'Burna Boy', link: 'https://open.spotify.com/search/City%20Boys%20Burna' },
-  ];
+  // ===== PASTE 1A - ZENITH V5 PROFESSIONAL MUSIC + TEXT STUDIO =====
+const [musicQuery, setMusicQuery] = useState('');
+const [musicResults, setMusicResults] = useState([]);
+const [musicLoading, setMusicLoading] = useState(false);
+const [selectedMusic, setSelectedMusic] = useState(null);
+const [previewAudio, setPreviewAudio] = useState(null);
+const [playingId, setPlayingId] = useState(null);
+const [previewProgress, setPreviewProgress] = useState(0);
+
+// Text Studio + Filter State
+const [postTextStyle, setPostTextStyle] = useState({ color: '#FFFFFF', size: 'Medium', align: 'Center', bold: true, shadow: true, font: 'Bold' });
+const [postFilter, setPostFilter] = useState('Original');
+const [postBrightness, setPostBrightness] = useState(100);
+
+// REAL MUSIC SEARCH - iTunes API - No Key Needed - Real Covers + 30s Preview
+const searchRealMusic = async () => {
+  if (!musicQuery.trim()) return;
+  setMusicLoading(true);
+  try {
+    const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(musicQuery)}&media=music&limit=15&country=NG`);
+    const data = await res.json();
+    const formatted = (data.results || []).map((t) => ({
+      id: String(t.trackId),
+      title: t.trackName,
+      artist: t.artistName,
+      cover: t.artworkUrl100 ? t.artworkUrl100.replace('100x100bb.jpg', '300x300bb.jpg') : '',
+      previewUrl: t.previewUrl,
+      genre: t.primaryGenreName || '',
+      duration: 30,
+    }));
+    setMusicResults(formatted);
+  } catch (e) {
+    // Fallback if network fails
+    setMusicResults([
+      { id: 'f1', title: 'City Boys', artist: 'Burna Boy', cover: 'https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/8a/1a/2c/8a1a2c1e-0000-0000-0000-000000000000/300x300bb.jpg', previewUrl: '', genre: 'Afrobeats', duration: 30 },
+    ]);
+  }
+  setMusicLoading(false);
+};
+
+const togglePreview = (song) => {
+  if (playingId === song.id) {
+    if (previewAudio) previewAudio.pause();
+    setPlayingId(null);
+    setPreviewAudio(null);
+    return;
+  }
+  if (previewAudio) previewAudio.pause();
+  if (!song.previewUrl) { alert('No preview for this song'); return; }
+  const audio = new Audio(song.previewUrl);
+  audio.ontimeupdate = () => setPreviewProgress(Math.floor(audio.currentTime));
+  audio.onended = () => { setPlayingId(null); setPreviewProgress(0); };
+  audio.play();
+  setPreviewAudio(audio);
+  setPlayingId(song.id);
+};
+
+const useThisSong = (song) => {
+  setSelectedMusic(song);
+  if (previewAudio) previewAudio.pause();
+  setPlayingId(null);
+};
+
+const getFilterStyle = () => {
+  let f = `brightness(${postBrightness}%)`;
+  if (postFilter === 'Zenith Gold') f += ' sepia(0.6) saturate(1.4) contrast(1.1)';
+  if (postFilter === 'Royal Blue') f += ' hue-rotate(190deg) saturate(1.2)';
+  if (postFilter === 'Vintage') f += ' sepia(0.5) contrast(0.9)';
+  if (postFilter === 'Bright') f += ' brightness(1.2) saturate(1.3)';
+  return f;
+};
+// ===== END 1A =====
 
   // FIX 3: MULTI-MEDIA + TEXT STYLING
   const [mediaList, setMediaList] = useState([]);
