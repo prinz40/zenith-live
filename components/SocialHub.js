@@ -397,7 +397,24 @@ const getFilterStyle = () => {
                 )}
 
                 {p.media_url && (p.media_type === 'video' ? <video src={p.media_url} controls className="w-full rounded-xl max-h-[70vh] object-cover" /> : <img src={p.media_url} alt="" className="w-full rounded-xl max-h-[70vh] object-cover" />)}
-                {p.song_link && <a href={p.song_link} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-purple-600 bg-purple-50 dark:bg-purple-900/20 p-3 rounded-lg"><Music size={16} /> Play Song</a>}
+                {/* ===== PASTE 1C - FEED MUSIC PLAYER ===== */}
+{(post.songLink || post.music || post.musicUrl) && (
+  <div style={{ marginTop: '10px', background: '#111', borderRadius: '12px', padding: '10px', display: 'flex', alignItems: 'center', gap: '10px', border: '1px solid #333' }}>
+    {(post.music?.cover || post.musicCover) && (
+      <img src={post.music?.cover || post.musicCover} alt="" style={{ width: '48px', height: '48px', borderRadius: '8px', objectFit: 'cover' }} />
+    )}
+    <div style={{ flex: 1, minWidth: 0 }}>
+      <div style={{ color: '#fff', fontSize: '13px', fontWeight: '700', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        🎵 {post.music?.title || post.musicTitle || 'Attached Music'}
+      </div>
+      <div style={{ color: '#aaa', fontSize: '12px' }}>
+        {post.music?.artist || post.musicArtist || ''}
+      </div>
+      <audio controls preload="none" src={post.music?.previewUrl || post.songLink || post.musicUrl} style={{ width: '100%', height: '32px', marginTop: '6px' }} />
+    </div>
+  </div>
+)}
+{/* ===== END 1C ===== */}
 
                 <div className="flex gap-4 pt-2 border-t">
                   <button onClick={() => handleLike(p.id)} className="flex items-center gap-1 text-sm"><Heart size={16} /> {p.likes || 0}</button>
