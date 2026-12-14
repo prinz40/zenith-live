@@ -151,6 +151,8 @@ const getFilterStyle = () => {
       text_color: textColor,
       text_align: textAlign,
       text_size: textSize,
+filter: postFilter,
+brightness: postBrightness,
     };
     setPosts([post, ...posts]);
     setNewPost(''); setMediaUrl(''); setSongLink(''); setMediaList([]); setMusicQuery(''); setShowComposer(false);
