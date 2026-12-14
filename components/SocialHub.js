@@ -233,16 +233,6 @@ const getFilterStyle = () => {
               <div className="space-y-3">
                 <textarea value={newPost} onChange={(e) => setNewPost(e.target.value)} placeholder="Write something..." className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800 min-h-[100px]" />
 
-                {/* TEXT COLOR + POSITION + SIZE */}
-                <div className="flex items-center gap-2 flex-wrap">
-                  <input type="color" value={textColor} onChange={(e) => setTextColor(e.target.value)} className="w-10 h-10 rounded-full cursor-pointer" title="Text color" />
-                  {['left', 'center', 'right'].map((a) => (
-                    <button key={a} type="button" onClick={() => setTextAlign(a)} className={`px-3 py-1 rounded-full text-xs ${textAlign === a ? 'bg-purple-600 text-white' : 'bg-gray-100 dark:bg-gray-800'}`}>{a}</button>
-                  ))}
-                  {['text-xs', 'text-sm', 'text-lg', 'text-2xl'].map((s) => (
-                    <button key={s} type="button" onClick={() => setTextSize(s)} className={`px-3 py-1 rounded-full text-xs ${textSize === s ? 'bg-purple-600 text-white' : 'bg-gray-100 dark:bg-gray-800'}`}>{s === 'text-xs' ? 'Small' : s === 'text-sm' ? 'Normal' : s === 'text-lg' ? 'Big' : 'Huge'}</button>
-                  ))}
-                </div>
 
                 {/* MULTI MEDIA - ADD MANY, REMOVE ANY */}
                 <div className="space-y-2">
