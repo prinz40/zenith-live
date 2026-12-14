@@ -47,6 +47,19 @@ const [previewProgress, setPreviewProgress] = useState(0);
 const [postTextStyle, setPostTextStyle] = useState({ color: '#FFFFFF', size: 'Medium', align: 'Center', bold: true, shadow: true, font: 'Bold' });
 const [postFilter, setPostFilter] = useState('Original');
 const [postBrightness, setPostBrightness] = useState(100);
+  const getPhotoFilter = () => {
+  const b = postBrightness / 100;
+  if (postFilter === 'Zenith Gold') return `brightness(${1.05 * b}) contrast(1.1) saturate(1.25) sepia(0.25)`;
+  if (postFilter === 'Lagos Glow') return `brightness(${1.15 * b}) contrast(1.08) saturate(1.35) sepia(0.15)`;
+  if (postFilter === 'Golden Hour') return `brightness(${1.05 * b}) contrast(1.1) saturate(1.4) sepia(0.4) hue-rotate(-10deg)`;
+  if (postFilter === 'Royal Blue') return `brightness(${0.95 * b}) contrast(1.15) saturate(1.2) hue-rotate(15deg)`;
+  if (postFilter === 'Afro Pop') return `brightness(${1.1 * b}) contrast(1.25) saturate(1.6)`;
+  if (postFilter === 'Cinematic') return `brightness(${0.95 * b}) contrast(1.25) saturate(1.1) sepia(0.15) hue-rotate(-5deg)`;
+  if (postFilter === 'Vintage') return `brightness(${1.05 * b}) contrast(0.9) saturate(0.7) sepia(0.5)`;
+  if (postFilter === 'Noir') return `brightness(${1.05 * b}) contrast(1.3) grayscale(1)`;
+  if (postFilter === 'Bright') return `brightness(${1.25 * b}) contrast(1.05) saturate(1.1)`;
+  return `brightness(${b})`;
+};
 
 // REAL MUSIC SEARCH - iTunes API - No Key Needed - Real Covers + 30s Preview
 const searchRealMusic = async () => {
@@ -275,13 +288,13 @@ const getFilterStyle = () => {
     <button onClick={() => setPostTextStyle({...postTextStyle, bold: !postTextStyle.bold})} style={{ padding: '5px 10px', borderRadius: 20, background: postTextStyle.bold ? '#FFD700' : '#222', color: postTextStyle.bold ? '#000' : '#fff', border: 'none' }}>Bold</button>
   </div>
   <div style={{ marginTop: 8, color: postTextStyle.color, textAlign: postTextStyle.align.toLowerCase(), fontSize: postTextStyle.size === 'Small' ? 14 : postTextStyle.size === 'Medium' ? 20 : postTextStyle.size === 'Big' ? 28 : 36, fontWeight: postTextStyle.bold ? 'bold' : 'normal', textShadow: postTextStyle.shadow ? '2px 2px 4px #000' : 'none' }}>
-    Preview: Let's vibe together
+    Preview: {newPost || "Let's vibe together"}
   </div>
   {/* FILTERS */}
   <div style={{ marginTop: 10 }}>
     <b style={{ color: '#fff', fontSize: 13 }}>🎨 Filters</b>
     <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-      {['Original','Zenith Gold','Royal Blue','Vintage','Bright'].map(f => (
+      {['Original', 'Zenith Gold', 'Lagos Glow', 'Golden Hour', 'Royal Blue', 'Afro Pop', 'Cinematic', 'Vintage', 'Noir', 'Bright'].map(f => (
         <button key={f} onClick={() => setPostFilter(f)} style={{ padding: '5px 10px', borderRadius: 20, background: postFilter === f ? '#FFD700' : '#222', color: postFilter === f ? '#000' : '#fff', border: 'none', fontSize: 12 }}>{f}</button>
       ))}
     </div>
