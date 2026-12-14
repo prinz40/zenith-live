@@ -111,12 +111,7 @@ const useThisSong = (song) => {
 };
 
 const getFilterStyle = () => {
-  let f = `brightness(${postBrightness}%)`;
-  if (postFilter === 'Zenith Gold') f += ' sepia(0.6) saturate(1.4) contrast(1.1)';
-  if (postFilter === 'Royal Blue') f += ' hue-rotate(190deg) saturate(1.2)';
-  if (postFilter === 'Vintage') f += ' sepia(0.5) contrast(0.9)';
-  if (postFilter === 'Bright') f += ' brightness(1.2) saturate(1.3)';
-  return f;
+  return getPhotoFilter();
 };
 // ===== END 1A =====
 
