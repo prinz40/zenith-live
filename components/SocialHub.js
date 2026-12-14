@@ -257,7 +257,7 @@ const getFilterStyle = () => {
                     <div className="grid grid-cols-3 gap-2">
                       {mediaList.map((m, i) => (
                         <div key={i} className="relative aspect-square rounded-lg overflow-hidden bg-gray-100">
-                          {m.type === 'video' ? <video src={m.url} className="w-full h-full object-cover" /> : <img src={m.url} alt="" className="w-full h-full object-cover" />}
+                          {m.type === 'video' ? <video src={m.url} className="w-full h-full object-cover" /> : <img src={m.url} alt="" className="w-full h-full object-cover" style={{ filter: getFilterStyle() }} />
                           <button type="button" onClick={() => setMediaList(mediaList.filter((_, j) => j !== i))} className="absolute top-1 right-1 bg-red-600 text-white w-6 h-6 rounded-full text-xs">×</button>
                         </div>
                       ))}
