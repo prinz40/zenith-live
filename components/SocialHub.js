@@ -143,16 +143,19 @@ const getFilterStyle = () => {
       content: newPost,
       media_url: mediaList[0] ? mediaList[0].url : (mediaUrl || null),
       media_type: mediaList[0] ? mediaList[0].type : mediaType,
-      song_link: songLink || null,
+      song_link: selectedMusic?.preview || selectedMusic?.preview_url || songLink || null,
       author: user?.email?.split('@')[0] || 'You',
       likes: 0,
       comments: [],
       created_at: new Date().toISOString(),
-      text_color: textColor,
-      text_align: textAlign,
-      text_size: textSize,
+      text_color: postTextStyle?.color || textColor,
+text_align: postTextStyle?.align || textAlign,
+text_size: postTextStyle?.size || textSize,
 filter: postFilter,
 brightness: postBrightness,
+song_title: selectedMusic?.title || null,
+song_artist: selectedMusic?.artist || null,
+song_cover: selectedMusic?.cover || null,
     };
     setPosts([post, ...posts]);
     setNewPost(''); setMediaUrl(''); setSongLink(''); setMediaList([]); setMusicQuery(''); setShowComposer(false);
@@ -396,7 +399,8 @@ brightness: postBrightness,
                   <p style={{ color: p.text_color || '#000000' }} className={`${p.text_size || 'text-sm'} whitespace-pre-wrap text-${p.text_align || 'left'}`}>{p.content}</p>
                 )}
 
-                {p.media_url && (p.media_type === 'video' ? <video src={p.media_url} controls className="w-full rounded-xl max-h-[70vh] object-cover" /> : <img src={p.media_url} alt="" className="w-full rounded-xl max-h-[70vh] object-cover" />)}
+                {p.media_url && (p.media_type === 'video' ? <video src={p.media_url} controls className="w-full rounded-xl max-h-[70vh] object-cover" /> : <img src={p.media_url} alt="" className="w-full rounded-xl max-h-[70vh] object-cover" style={{ filter: p.filter === 'Noir' ? `grayscale(1) brightness(${(p.brightness || 100)/100})` : p.filter === 'Vintage' ? `sepia(0.5) brightness(${(p.brightness || 100)/100})` : p.filter === 'Cinematic' ? `contrast(1.2) brightness(${(p.brightness || 100)/100})` : p.filter === 'Golden Hour' ? `sepia(0.4) saturate(1.4) brightness(${(p.brightness || 100)/100})` : p.filter === 'Afro Pop' ? `saturate(1.6) brightness(${(p.brightness || 100)/100})` : `brightness(${(p.brightness || 100)/100})` }} 
+/>)}
                 {/* ===== PASTE 1C - FEED MUSIC PLAYER ===== */}
 {(p.song_link || p.music || p.musicUrl) && (
   <div style={{ marginTop: '10px', background: '#111', borderRadius: '12px', padding: '10px', display: 'flex', alignItems: 'center', gap: '10px', border: '1px solid #333' }}>
