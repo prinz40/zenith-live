@@ -231,7 +231,7 @@ const getFilterStyle = () => {
             <button onClick={() => setShowComposer(!showComposer)} className="w-full text-left p-3 rounded-lg bg-gray-100 dark:bg-gray-800 text-sm">What's on your mind?</button>
             {showComposer && (
               <div className="space-y-3">
-                <textarea value={newPost} onChange={(e) => setNewPost(e.target.value)} placeholder="Write something..." className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800 min-h-[100px]" />
+                <textarea value={newPost} onChange={(e) => setNewPost(e.target.value)} placeholder="Write something..." className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800 min-h-[100px]" style={{ color: postTextStyle.color, fontSize: postTextStyle.size, textAlign: postTextStyle.align }} />
 
 
                 {/* MULTI MEDIA - ADD MANY, REMOVE ANY */}
