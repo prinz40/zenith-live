@@ -402,16 +402,16 @@ song_cover: selectedMusic?.cover || null,
                 {p.media_url && (p.media_type === 'video' ? <video src={p.media_url} controls className="w-full rounded-xl max-h-[70vh] object-cover" /> : <img src={p.media_url} alt="" className="w-full rounded-xl max-h-[70vh] object-cover" style={{ filter: p.filter === 'Noir' ? `grayscale(1) brightness(${(p.brightness || 100)/100})` : p.filter === 'Vintage' ? `sepia(0.5) brightness(${(p.brightness || 100)/100})` : p.filter === 'Cinematic' ? `contrast(1.2) brightness(${(p.brightness || 100)/100})` : p.filter === 'Golden Hour' ? `sepia(0.4) saturate(1.4) brightness(${(p.brightness || 100)/100})` : p.filter === 'Afro Pop' ? `saturate(1.6) brightness(${(p.brightness || 100)/100})` : `brightness(${(p.brightness || 100)/100})` }} 
 />)}
                 {/* ===== PASTE 1C - FEED MUSIC PLAYER ===== */}
-{(p.song_link || p.music || p.musicUrl) && (
+{(p.music || p.musicUrl || p.song_title || p.song_link) && (
   <div style={{ marginTop: '10px', background: '#111', borderRadius: '12px', padding: '10px', display: 'flex', alignItems: 'center', gap: '10px', border: '1px solid #333' }}>
     {(p.music?.cover || p.musicCover) && (
-      <img src={p.music?.cover || p.musicCover} alt="" style={{ width: '48px', height: '48px', borderRadius: '8px', objectFit: 'cover' }} />
+      src={p.music?.cover || p.musicCover || p.song_cover} alt="" style={{ width: '48px', height: '48px', borderRadius: '8px', objectFit: 'cover' }} />
     )}
     <div style={{ flex: 1, minWidth: 0 }}>
       <div style={{ color: '#fff', fontSize: '13px', fontWeight: '700' }}>
-        🎵 {p.music?.title || p.musicTitle || 'Attached Music'}
+        🎵 {p.music?.title || p.musicTitle || p.song_title || 'Attached Music'}
       </div>
-      <div style={{ color: '#aaa', fontSize: '12px' }}>{p.music?.artist || p.musicArtist || ''}</div>
+      <div style={{ color: '#aaa', fontSize: '12px' }}>{p.music?.artist || p.musicArtist || p.song_artist || ''}</div>
       <audio controls preload="none" src={p.music?.previewUrl || p.song_link || p.musicUrl} style={{ width: '100%', height: '32px', marginTop: '6px' }} />
     </div>
   </div>
