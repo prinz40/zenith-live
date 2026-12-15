@@ -405,7 +405,7 @@ song_cover: selectedMusic?.cover || null,
 {(p.music || p.musicUrl || p.song_title || p.song_link) && (
   <div style={{ marginTop: '10px', background: '#111', borderRadius: '12px', padding: '10px', display: 'flex', alignItems: 'center', gap: '10px', border: '1px solid #333' }}>
     {(p.music?.cover || p.musicCover) && (
-      src={p.music?.cover || p.musicCover || p.song_cover} alt="" style={{ width: '48px', height: '48px', borderRadius: '8px', objectFit: 'cover' }} />
+      <img src={p.music?.cover || p.musicCover || p.song_cover} alt="" style={{ width: '48px', height: '48px', borderRadius: '8px', objectFit: 'cover' }} />
     )}
     <div style={{ flex: 1, minWidth: 0 }}>
       <div style={{ color: '#fff', fontSize: '13px', fontWeight: '700' }}>
