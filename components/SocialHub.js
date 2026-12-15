@@ -143,7 +143,7 @@ const getFilterStyle = () => {
       content: newPost,
       media_url: mediaList[0] ? mediaList[0].url : (mediaUrl || null),
       media_type: mediaList[0] ? mediaList[0].type : mediaType,
-      song_link: selectedMusic?.preview || selectedMusic?.preview_url || songLink || null,
+      song_link: selectedMusic?.previewUrl || selectedMusic?.preview || selectedMusic?.preview_url || songLink || null,
       author: user?.email?.split('@')[0] || 'You',
       likes: 0,
       comments: [],
