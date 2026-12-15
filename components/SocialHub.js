@@ -158,6 +158,22 @@ song_artist: selectedMusic?.artist || null,
 song_cover: selectedMusic?.cover || null,
     };
     setPosts([post, ...posts]);
+    const { error: saveError } = await supabase.from('posts').insert([{
+id: post.id,
+user_id: user?.id || null,
+author_name: post.author,
+caption: post.content,
+content: post.content,
+media_url: post.media_url,
+media_type: post.media_type,
+likes_count: 0,
+created_at: post.created_at,
+song_link: post.song_link,
+song_title: post.song_title,
+song_artist: post.song_artist,
+image_url: post.media_url
+}]);
+if (saveError) console.log('Save failed:', saveError.message);
     setNewPost(''); setMediaUrl(''); setSongLink(''); setMediaList([]); setMusicQuery(''); setShowComposer(false);
     showToast('Posted!');
   };
