@@ -133,7 +133,7 @@ const getFilterStyle = () => {
 
   useEffect(() => { loadUser(); loadPosts(); loadGroups(); }, []);
   const loadUser = async () => { const { data } = await supabase.auth.getUser(); if (data?.user) setUser(data.user); };
-  const loadPosts = async () => { const { data } = await supabase.from('posts').select('*').order('created_at', { ascending: false }); if (data) setPosts(data); };
+  const loadPosts = async () => { const { data } = await supabase.from('posts').select("*").order('created_at', { ascending: false }); if (data) setPosts(data.map(p => ({ ...p, author: p.author_name || p.author || 'You', content: p.caption || p.content || '', likes: p.likes_count ?? p.likes ?? 0, comments: p.comments || [], song_link: p.song_link || null, song_title: p.song_title || null, song_artist: p.song_artist || null }))); };
   const loadGroups = async () => { const { data } = await supabase.from('groups').select('*').order('created_at', { ascending: false }); if (data) setGroups(data); };
 
   const handleCreatePost = async () => {
@@ -159,7 +159,6 @@ song_cover: selectedMusic?.cover || null,
     };
     setPosts([post, ...posts]);
     const { error: saveError } = await supabase.from('posts').insert([{
-id: post.id,
 user_id: user?.id || null,
 author_name: post.author,
 caption: post.content,
