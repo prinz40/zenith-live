@@ -488,6 +488,10 @@ setPosts(posts.map(p => p.id === postId ? { ...p, comments: (p.comments || []).m
 </div>
 </div>
   }
+</div>
+))}
+</div>
+)}
 
         {/* GROUPS */}
         {activeView === 'groups' && (
