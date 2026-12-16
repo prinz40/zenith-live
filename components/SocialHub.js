@@ -263,6 +263,9 @@ const handleLikeReply = async (postId, commentId, replyId) => {
   setPosts(posts.map(p => p.id === postId ? { ...p, comments: newComments } : p));
   await supabase.from('posts').update({ comments: newComments }).eq('id', postId);
 };
+  const [hiddenComments, setHiddenComments] = useState({});
+const getTotalComments = (post) => (post.comments || []).reduce((t, c) => t + 1 + (c.replies || []).length, 0);
+const handleHideComment = (commentId) => setHiddenComments({ ...hiddenComments, [commentId]: !hiddenComments[commentId] });
   const handleCopy = (p) => { navigator.clipboard?.writeText(p.content || ''); showToast('Copied to clipboard'); setOpenMenu(null); };
   const handleShare = (p) => { showToast('Post shared!'); setOpenMenu(null); };
   const handleDelete = (id) => { setPosts(posts.filter((p) => p.id !== id)); setOpenMenu(null); showToast('Post deleted'); };
@@ -506,19 +509,26 @@ const handleLikeReply = async (postId, commentId, replyId) => {
 {/* ===== END 1C ===== */}
                 <div className="flex gap-4 pt-2 border-t">
                   <button onClick={() => handleLike(p.id)} className="flex items-center gap-1 text-sm"><Heart size={16} /> {p.likes || 0}</button>
-                  <button onClick={() => setShowComments({ ...showComments, [p.id]: !showComments[p.id] })} className="text-sm">💬 {(p.comments || []).length} Comments</button>
+                  <button onClick={() => setShowComments({ ...showComments, [p.id]: !showComments[p.id] })} className="text-sm">💬    {getTotalComments(p)} Comments</button>
                   <button onClick={() => handleShare(p)} className="flex items-center gap-1 text-sm"><Share2 size={16} /> Share</button>
                 </div>
 
                 {showComments[p.id] &&
 <div className="space-y-2 pt-2">
 {(p.comments || []).map((c) => (
-<div key={c.id} className="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg">
+  {hiddenComments[c.id] && (
+  <div key={c.id} className="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg flex justify-between items-center">
+    <p className="text-sm italic">Comment hidden</p>
+    <button onClick={() => handleHideComment(c.id)} className="text-xs font-bold">Show</button>
+  </div>
+)}
+<div key={c.id} className="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg" style={{ display: hiddenComments[c.id] ? 'none' : 'block' }}>
 <p className="text-sm font-bold">{c.author}</p>
 <p className="text-sm">{c.text}</p>
 <div className="flex gap-3 mt-1">
 <button onClick={() => handleLikeComment(p.id, c.id)} className="text-xs font-bold">{c.liked ? '❤️ Liked' : 'Like'} ({c.likes || 0})</button>
 <button onClick={() => setReplyingTo(replyingTo === c.id ? null : c.id)} className="text-xs font-bold">Reply</button>
+  <button onClick={() => handleHideComment(c.id)} className="text-xs font-bold">{hiddenComments[c.id] ? 'Show' : 'Hide'}</button>
 </div>
                   {(c.replies || []).map((r) => (
   <div key={r.id} className="ml-8 mt-2 bg-white/5 p-2 rounded-xl">
