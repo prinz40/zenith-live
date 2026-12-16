@@ -191,6 +191,15 @@ if (saveError) console.log('Save failed:', saveError.message);
     setNewPost(''); setMediaUrl(''); setSongLink(''); setMediaList([]); setMusicQuery(''); setShowComposer(false);
     showToast('Posted!');
   };
+  const handleCancelPost = () => {
+  setNewPost('');
+  setMediaList([]);
+  setMediaUrl('');
+  setSelectedMusic('');
+  setSongLink('');
+  setMusicQuery('');
+  setShowComposer(false);
+};
 
   const handleFile = (e) => {
     const files = Array.from(e.target.files || []);
@@ -274,6 +283,10 @@ if (saveError) console.log('Save failed:', saveError.message);
             <button onClick={() => setShowComposer(!showComposer)} className="w-full text-left p-3 rounded-lg bg-gray-100 dark:bg-gray-800 text-sm">What's on your mind?</button>
             {showComposer && (
               <div className="space-y-3">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+  <b>Create Post</b>
+  <button onClick={handleCancelPost} style={{ background: '#333', color: '#fff', padding: '5px 12px', borderRadius: 20, border: 'none' }}>✕ Close</button>
+</div>
                 <textarea value={newPost} onChange={(e) => setNewPost(e.target.value)} placeholder="Write something..." className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800 min-h-[100px]" style={{ color: postTextStyle.color, fontSize: postTextStyle.size, textAlign: postTextStyle.align }} />
 
 
