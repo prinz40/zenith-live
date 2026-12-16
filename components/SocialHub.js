@@ -244,6 +244,25 @@ const handleLikeComment = async (postId, commentId) => {
   setPosts(posts.map(p => p.id === postId ? { ...p, comments: newComments } : p));
   await supabase.from('posts').update({ comments: newComments }).eq('id', postId);
 };
+  const [replyingTo, setReplyingTo] = useState(null);
+const [replyText, setReplyText] = useState({});
+
+const handleAddReply = async (postId, commentId) => {
+  const text = replyText[commentId]; if (!text?.trim()) return;
+  const post = posts.find(p => p.id === postId);
+  const newComments = (post.comments || []).map(c => c.id === commentId ? { ...c, replies: [...(c.replies || []), { id: Date.now(), text, author: 'You', likes: 0, liked: false }] } : c);
+  setPosts(posts.map(p => p.id === postId ? { ...p, comments: newComments } : p));
+  setReplyText({ ...replyText, [commentId]: '' });
+  setReplyingTo(null);
+  await supabase.from('posts').update({ comments: newComments }).eq('id', postId);
+};
+
+const handleLikeReply = async (postId, commentId, replyId) => {
+  const post = posts.find(p => p.id === postId);
+  const newComments = (post.comments || []).map(c => c.id === commentId ? { ...c, replies: (c.replies || []).map(r => r.id === replyId ? { ...r, liked: !r.liked, likes: (r.likes || 0) + (r.liked ? -1 : 1) } : r) } : c);
+  setPosts(posts.map(p => p.id === postId ? { ...p, comments: newComments } : p));
+  await supabase.from('posts').update({ comments: newComments }).eq('id', postId);
+};
   const handleCopy = (p) => { navigator.clipboard?.writeText(p.content || ''); showToast('Copied to clipboard'); setOpenMenu(null); };
   const handleShare = (p) => { showToast('Post shared!'); setOpenMenu(null); };
   const handleDelete = (id) => { setPosts(posts.filter((p) => p.id !== id)); setOpenMenu(null); showToast('Post deleted'); };
@@ -499,8 +518,21 @@ const handleLikeComment = async (postId, commentId) => {
 <p className="text-sm">{c.text}</p>
 <div className="flex gap-3 mt-1">
 <button onClick={() => handleLikeComment(p.id, c.id)} className="text-xs font-bold">{c.liked ? '❤️ Liked' : 'Like'} ({c.likes || 0})</button>
-<button onClick={() => showToast('Reply coming next')} className="text-xs font-bold">Reply</button>
+<button onClick={() => setReplyingTo(replyingTo === c.id ? null : c.id)} className="text-xs font-bold">Reply</button>
 </div>
+                  {(c.replies || []).map((r) => (
+  <div key={r.id} className="ml-8 mt-2 bg-white/5 p-2 rounded-xl">
+    <p className="text-xs font-bold">{r.author}</p>
+    <p className="text-sm">{r.text}</p>
+    <button className="text-xs" onClick={() => handleLikeReply(p.id, c.id, r.id)}>{r.liked ? '❤️' : '♡'} {r.likes || 0}</button>
+  </div>
+))}
+{replyingTo === c.id && (
+  <div className="ml-8 mt-2 flex gap-2">
+    <input className="flex-1 bg-white/10 rounded-full px-3 py-1 text-sm" placeholder={`Reply to ${c.author}...`} value={replyText[c.id] || ''} onChange={(e) => setReplyText({ ...replyText, [c.id]: e.target.value })} />
+    <button className="text-xs bg-purple-600 px-3 py-1 rounded-full text-white" onClick={() => handleAddReply(p.id, c.id)}>Send</button>
+  </div>
+)}
 </div>
 ))}
 <div className="flex gap-2">
