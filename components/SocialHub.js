@@ -216,10 +216,13 @@ if (saveError) console.log('Save failed:', saveError.message);
     setShowReactions(null); showToast(`You reacted ${emoji}`);
   };
   const handleAddComment = (id) => {
-    const text = commentText[id]; if (!text?.trim()) return;
-    setPosts(posts.map((p) => p.id === id ? { ...p, comments: [...(p.comments || []), { id: Date.now().toString(), text, author: 'You' }] } : p));
-    setCommentText({ ...commentText, [id]: '' });
-  };
+const text = commentText[id]; if (!text?.trim()) return;
+setPosts(posts.map(p => p.id === id ? { ...p, comments: [...(p.comments || []), { id: Date.now(), text, author: 'You', likes: 0, liked: false, replies: [] }] } : p));
+setCommentText({ ...commentText, [id]: '' });
+};
+  const handleLikeComment = (postId, commentId) => {
+setPosts(posts.map(p => p.id === postId ? { ...p, comments: (p.comments || []).map(c => c.id === commentId ? { ...c, liked: !c.liked, likes: (c.likes || 0) + (c.liked ? -1 : 1) } : c) } : p));
+};
   const handleCopy = (p) => { navigator.clipboard?.writeText(p.content || ''); showToast('Copied to clipboard'); setOpenMenu(null); };
   const handleShare = (p) => { showToast('Post shared!'); setOpenMenu(null); };
   const handleDelete = (id) => { setPosts(posts.filter((p) => p.id !== id)); setOpenMenu(null); showToast('Post deleted'); };
@@ -467,16 +470,21 @@ if (saveError) console.log('Save failed:', saveError.message);
                   <button onClick={() => handleShare(p)} className="flex items-center gap-1 text-sm"><Share2 size={16} /> Share</button>
                 </div>
 
-                {showComments[p.id] && (
-                  <div className="space-y-2 pt-2">
-                    {(p.comments || []).map((c) => (<div key={c.id} className="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg"><p className="text-xs font-bold">{c.author}</p><p className="text-sm">{c.text}</p></div>))}
-                    <div className="flex gap-2"><input value={commentText[p.id] || ''} onChange={(e) => setCommentText({ ...commentText, [p.id]: e.target.value })} placeholder="Write a comment..." className="flex-1 p-2 rounded-lg border outline-none dark:bg-gray-800 text-sm" /><button onClick={() => handleAddComment(p.id)} className="bg-purple-600 text-white px-3 rounded-lg text-sm">Send</button></div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+                {showComments[p.id] &&
+<div className="space-y-2 pt-2">
+{(p.comments || []).map((c) => (
+<div key={c.id} className="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg">
+<p className="text-sm font-bold">{c.author}</p>
+<p className="text-sm">{c.text}</p>
+<div className="flex gap-3 mt-1">
+<button onClick={() => handleLikeComment(p.id, c.id)} className="text-xs font-bold">{c.liked ? '❤️ Liked' : 'Like'} ({c.likes || 0})</button>
+<button onClick={() => showToast('Reply coming next')} className="text-xs font-bold">Reply</button>
+</div>
+</div>
+))}
+<div className="flex gap-2"><input value={commentText[p.id] || ''} onChange={(e) => setCommentText({ ...commentText, [p.id]: e.target.value })} placeholder="Write a comment..." className="flex-1 p-2 rounded-lg bg-gray-100 dark:bg-gray-800 text-sm" /><button onClick={() => handleAddComment(p.id)} className="px-3 py-2 bg-purple-600 text-white rounded-lg text-sm">Send</button></div>
+</div>
+}
 
         {/* GROUPS */}
         {activeView === 'groups' && (
