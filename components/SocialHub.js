@@ -515,7 +515,7 @@ const handleHideComment = (commentId) => setHiddenComments({ ...hiddenComments, 
 
                 {showComments[p.id] &&
 <div className="space-y-2 pt-2">
-{(p.comments || []).map((c) => (
+{(p.comments || []).map((c) => (<>  
   {hiddenComments[c.id] && (
   <div key={c.id} className="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg flex justify-between items-center">
     <p className="text-sm italic">Comment hidden</p>
@@ -544,6 +544,7 @@ const handleHideComment = (commentId) => setHiddenComments({ ...hiddenComments, 
   </div>
 )}
 </div>
+</>
 ))}
 <div className="flex gap-2">
 <input value={commentText[p.id] || ''} onChange={(e) => setCommentText({ ...commentText, [p.id]: e.target.value })} placeholder="Write a comment..." className="flex-1 p-2 rounded-lg bg-gray-100 dark:bg-gray-800 text-sm" />
