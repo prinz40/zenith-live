@@ -210,18 +210,39 @@ if (saveError) console.log('Save failed:', saveError.message);
   const filteredPosts = posts.filter((p) => !searchQuery || (p.content || '').toLowerCase().includes(searchQuery.toLowerCase()));
   const filteredGroups = groups.filter((g) => !searchQuery || (g.name || '').toLowerCase().includes(searchQuery.toLowerCase()));
 
-  const handleLike = (id) => setPosts(posts.map((p) => p.id === id ? { ...p, likes: (p.likes || 0) + 1 } : p));
-  const handleReaction = (id, emoji) => {
-    setPosts(posts.map((p) => p.id === id ? { ...p, reaction: emoji, likes: (p.likes || 0) + 1 } : p));
-    setShowReactions(null); showToast(`You reacted ${emoji}`);
-  };
-  const handleAddComment = (id) => {
-const text = commentText[id]; if (!text?.trim()) return;
-setPosts(posts.map(p => p.id === id ? { ...p, comments: [...(p.comments || []), { id: Date.now(), text, author: 'You', likes: 0, liked: false, replies: [] }] } : p));
-setCommentText({ ...commentText, [id]: '' });
+  const handleLike = async (id) => {
+  const post = posts.find(p => p.id === id);
+  if (!post) return;
+  const newLikes = (post.likes || 0) + 1;
+  setPosts(posts.map(p => p.id === id ? { ...p, likes: newLikes } : p));
+  await supabase.from('posts').update({ likes_count: newLikes }).eq('id', id);
 };
-  const handleLikeComment = (postId, commentId) => {
-setPosts(posts.map(p => p.id === postId ? { ...p, comments: (p.comments || []).map(c => c.id === commentId ? { ...c, liked: !c.liked, likes: (c.likes || 0) + (c.liked ? -1 : 1) } : c) } : p));
+
+const handleReaction = async (id, emoji) => {
+  const post = posts.find(p => p.id === id);
+  if (!post) return;
+  const newLikes = (post.likes || 0) + 1;
+  setPosts(posts.map(p => p.id === id ? { ...p, reaction: emoji, likes: newLikes } : p));
+  setShowReactions(null); showToast(`You reacted ${emoji}`);
+  await supabase.from('posts').update({ likes_count: newLikes }).eq('id', id);
+};
+
+const handleAddComment = async (id) => {
+  const text = commentText[id]; if (!text?.trim()) return;
+  const post = posts.find(p => p.id === id);
+  const newComment = { id: Date.now(), text, author: 'You', likes: 0, liked: false, replies: [] };
+  const newComments = [...(post?.comments || []), newComment];
+  setPosts(posts.map(p => p.id === id ? { ...p, comments: newComments } : p));
+  setCommentText({ ...commentText, [id]: '' });
+  await supabase.from('posts').update({ comments: newComments }).eq('id', id);
+};
+
+const handleLikeComment = async (postId, commentId) => {
+  const post = posts.find(p => p.id === postId);
+  if (!post) return;
+  const newComments = (post.comments || []).map(c => c.id === commentId ? { ...c, liked: !c.liked, likes: (c.likes || 0) + (c.liked ? -1 : 1) } : c);
+  setPosts(posts.map(p => p.id === postId ? { ...p, comments: newComments } : p));
+  await supabase.from('posts').update({ comments: newComments }).eq('id', postId);
 };
   const handleCopy = (p) => { navigator.clipboard?.writeText(p.content || ''); showToast('Copied to clipboard'); setOpenMenu(null); };
   const handleShare = (p) => { showToast('Post shared!'); setOpenMenu(null); };
