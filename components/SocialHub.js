@@ -138,11 +138,22 @@ const getFilterStyle = () => {
 
   const handleCreatePost = async () => {
     if (!newPost.trim() && mediaList.length === 0 && !mediaUrl.trim()) return;
+    let finalMediaUrl = mediaUrl || null;
+let finalMediaType = mediaList[0] ? mediaList[0].type : mediaType;
+if (mediaList[0] && mediaList[0].file) {
+  const file = mediaList[0].file;
+  const fileName = Date.now() + '-' + file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+  const { error: uploadError } = await supabase.storage.from('post-media').upload(fileName, file);
+  if (!uploadError) {
+    const { data: urlData } = supabase.storage.from('post-media').getPublicUrl(fileName);
+    finalMediaUrl = urlData.publicUrl;
+  }
+}
     const post = {
       id: Date.now().toString(),
       content: newPost,
-      media_url: mediaList[0] ? mediaList[0].url : (mediaUrl || null),
-      media_type: mediaList[0] ? mediaList[0].type : mediaType,
+      media_url: finalMediaUrl,
+      media_type: finalMediaType,
       song_link: selectedMusic?.previewUrl || selectedMusic?.preview || selectedMusic?.preview_url || songLink || null,
       author: user?.email?.split('@')[0] || 'You',
       likes: 0,
@@ -183,7 +194,7 @@ if (saveError) console.log('Save failed:', saveError.message);
 
   const handleFile = (e) => {
     const files = Array.from(e.target.files || []);
-    const items = files.map((f) => ({ url: URL.createObjectURL(f), type: f.type.startsWith('video') ? 'video' : 'image' }));
+    const items = files.map((f) => ({ url: URL.createObjectURL(f), file: f, type: f.type.startsWith('video') ? 'video' : 'image' }));
     if (items.length > 0) { setMediaList([...mediaList, ...items]); if (items[0]) setMediaType(items[0].type); }
   };
     const handleSearch = (q) => setSearchQuery(q);
