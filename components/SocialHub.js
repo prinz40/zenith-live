@@ -484,6 +484,7 @@ setPosts(posts.map(p => p.id === postId ? { ...p, comments: (p.comments || []).m
 ))}
 <div className="flex gap-2"><input value={commentText[p.id] || ''} onChange={(e) => setCommentText({ ...commentText, [p.id]: e.target.value })} placeholder="Write a comment..." className="flex-1 p-2 rounded-lg bg-gray-100 dark:bg-gray-800 text-sm" /><button onClick={() => handleAddComment(p.id)} className="px-3 py-2 bg-purple-600 text-white rounded-lg text-sm">Send</button></div>
 </div>
+</div>
 }
 
         {/* GROUPS */}
