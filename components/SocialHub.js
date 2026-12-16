@@ -419,6 +419,7 @@ if (saveError) console.log('Save failed:', saveError.message);
                     <button onClick={() => { setEditPostId(p.id); setEditText(p.content); setOpenMenu(null); }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2"><Edit3 size={14} /> Edit</button>
                     <button onClick={() => { showToast('Post reported - thank you'); setOpenMenu(null); }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2"><Flag size={14} /> Report</button>
                     <button onClick={() => handleDelete(p.id)} className="w-full text-left px-3 py-2 rounded-lg hover:bg-red-50 text-red-600 text-sm flex gap-2"><Trash2 size={14} /> Delete</button>
+                  <button onClick={() => setOpenMenu(null)} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2">✕ Cancel</button>
                   </div>
                 )}
 
