@@ -133,7 +133,7 @@ const getFilterStyle = () => {
 
   useEffect(() => { loadUser(); loadPosts(); loadGroups(); }, []);
   const loadUser = async () => { const { data } = await supabase.auth.getUser(); if (data?.user) setUser(data.user); };
-  const loadPosts = async () => { const { data } = await supabase.from('posts').select("*").order('created_at', { ascending: false }); if (data) setPosts(data.map(p => { let raw = p.caption || p.content || ''; let clean = raw; if (raw.includes('ZENITH_META:')) { const parts = raw.split('}CAPTION:'); clean = parts.length > 1 ? parts[1].trim() : raw; } return { ...p, author: p.author_name || p.author || 'You', content: clean, likes: p.likes_count ?? p.likes ?? 0, comments: p.comments || [], song_link: p.song_link || null, song_title: p.song_title || null, song_artist: p.song_artist || null }; })); };
+  const loadPosts = async () => { const { data } = await supabase.from('posts').select("*").order('created_at', { ascending: false }); if (data) setPosts(data.map(p => { let raw = p.caption || p.content || ''; let clean = raw; if (raw.includes('ZENITH_META:')) { const parts = raw.split('}CAPTION:'); clean = parts.length > 1 ? parts[1].trim() : raw; } return { ...p, author: p.author_name || p.author || 'You', content: clean, likes: p.likes_count ?? p.likes ?? 0, comments: p.comments || [], song_link: p.song_link || null, song_title: p.song_title || null, song_artist: p.song_artist || null, filter: p.filter_name || p.filter || 'none', text_color: p.text_color || '#FFFFFF', brightness: p.brightness || '100', overlayText: p.overlay_text || '' }; })); };
   const loadGroups = async () => { const { data } = await supabase.from('groups').select('*').order('created_at', { ascending: false }); if (data) setGroups(data); };
 
   const handleCreatePost = async () => {
@@ -170,6 +170,10 @@ created_at: post.created_at,
 song_link: post.song_link,
 song_title: post.song_title,
 song_artist: post.song_artist,
+      filter_name: post.filter || null,
+text_color: post.text_color || null,
+brightness: post.brightness || null,
+overlay_text: post.overlayText || null,
 image_url: post.media_url
 }]);
 if (saveError) console.log('Save failed:', saveError.message);
