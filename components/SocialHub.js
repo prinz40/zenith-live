@@ -19,6 +19,7 @@ export default function SocialHub() {
   const [commentText, setCommentText] = useState({});
   const [showComments, setShowComments] = useState({});
   const [openMenu, setOpenMenu] = useState(null);
+  const [openMenu, setOpenMenu] = useState(null);
   const [showReactions, setShowReactions] = useState(null);
   const [editPostId, setEditPostId] = useState(null);
   const [editText, setEditText] = useState('');
@@ -522,7 +523,7 @@ const handleHideComment = (commentId) => setHiddenComments({ ...hiddenComments, 
     <button onClick={() => handleHideComment(c.id)} className="text-xs font-bold">Show</button>
   </div>
 )}
-<div key={c.id} className="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg" style={{ display: hiddenComments[c.id] ? 'none' : 'block' }}>
+<div key={c.id} onContextMenu={(e) => { e.preventDefault(); setCommentMenu({ postId: p.id, item: c, kind: 'comment' }); }} className="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg" style={{ display: hiddenComments[c.id] ? 'none' : 'block' }}>
 <p className="text-sm font-bold">{c.author}</p>
 <p className="text-sm">{c.text}</p>
 <div className="flex gap-3 mt-1">
@@ -531,7 +532,7 @@ const handleHideComment = (commentId) => setHiddenComments({ ...hiddenComments, 
   <button onClick={() => handleHideComment(c.id)} className="text-xs font-bold">{hiddenComments[c.id] ? 'Show' : 'Hide'}</button>
 </div>
                   {(c.replies || []).map((r) => (
-  <div key={r.id} className="ml-8 mt-2 bg-white/5 p-2 rounded-xl">
+  <div key={r.id} onContextMenu={(e) => { e.preventDefault(); setCommentMenu({ postId: p.id, item: r, kind: 'reply', parentId: c.id }); }} className="ml-8 mt-2 bg-white/5 p-2 rounded-xl">
     <p className="text-xs font-bold">{r.author}</p>
     <p className="text-sm">{r.text}</p>
     <button className="text-xs" onClick={() => handleLikeReply(p.id, c.id, r.id)}>{r.liked ? '❤️' : '♡'} {r.likes || 0}</button>
@@ -546,7 +547,25 @@ const handleHideComment = (commentId) => setHiddenComments({ ...hiddenComments, 
 </div>
 </>
 ))}
-<div className="flex gap-2">
+{commentMenu && (
+<div className="fixed inset-0 z-50 bg-black/60 flex items-end justify-center" onClick={() => setCommentMenu(null)}>
+<div className="bg-white dark:bg-gray-900 w-full max-w-md rounded-t-2xl p-4 space-y-2" onClick={(e) => e.stopPropagation()}>
+<p className="font-bold text-center">Options</p>
+<p className="text-center text-xs text-gray-500">React to this comment</p>
+<button onClick={() => { const id = commentMenu.kind === 'reply' ? commentMenu.parentId : commentMenu.item.id; setReplyingTo(id); setReplyText((prev) => ({ ...prev, [id]: '@' + commentMenu.item.author + ' ' })); setCommentMenu(null); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">💬 Reply</button>
+<button onClick={() => { navigator.clipboard.writeText(commentMenu.item.text || ''); setCommentMenu(null); showToast('Copied'); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">📋 Copy</button>
+<button onClick={async () => { const txt = (commentMenu.item.author || '') + ': ' + (commentMenu.item.text || ''); try { if (navigator.share) { await navigator.share({ text: txt, url: window.location.href }); } else { await navigator.clipboard.writeText(txt + ' ' + window.location.href); showToast('Link copied'); } } catch (e) {} setCommentMenu(null); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">↗️ Share</button>
+{hiddenComments[commentMenu.item.id] ? (
+<button onClick={() => { handleHideComment(commentMenu.item.id); setCommentMenu(null); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">👁️ Unhide</button>
+) : (
+<button onClick={() => { handleHideComment(commentMenu.item.id); setCommentMenu(null); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">🚫 Hide</button>
+)}
+<button onClick={() => { setCommentMenu(null); showToast('Thanks. We have received your report.'); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">⚠️ Report comment</button>
+<button onClick={() => setCommentMenu(null)} className="w-full text-center py-2 text-sm font-bold">Cancel</button>
+</div>
+</div>
+)}
+  <div className="flex gap-2">
 <input value={commentText[p.id] || ''} onChange={(e) => setCommentText({ ...commentText, [p.id]: e.target.value })} placeholder="Write a comment..." className="flex-1 p-2 rounded-lg bg-gray-100 dark:bg-gray-800 text-sm" />
 <button onClick={() => handleAddComment(p.id)} className="px-3 py-2 bg-purple-600 text-white rounded-lg text-sm">Send</button>
 </div>
