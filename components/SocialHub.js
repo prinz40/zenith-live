@@ -19,7 +19,7 @@ export default function SocialHub() {
   const [commentText, setCommentText] = useState({});
   const [showComments, setShowComments] = useState({});
   const [openMenu, setOpenMenu] = useState(null);
-  const [openMenu, setOpenMenu] = useState(null);
+  const [commentMenu, setCommentMenu] = useState(null);
   const [showReactions, setShowReactions] = useState(null);
   const [editPostId, setEditPostId] = useState(null);
   const [editText, setEditText] = useState('');
