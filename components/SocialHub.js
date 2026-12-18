@@ -266,7 +266,6 @@ const handleLikeReply = async (postId, commentId, replyId) => {
 };
   const [hiddenComments, setHiddenComments] = useState({});
 const getTotalComments = (post) => (post.comments || []).reduce((t, c) => t + 1 + (c.replies || []).length, 0);
-const handleHideComment = (commentId) => setHiddenComments({ ...hiddenComments, [commentId]: !hiddenComments[commentId] });
   const [hiddenPosts, setHiddenPosts] = useState(() => { try { return JSON.parse(localStorage.getItem('zenith_hidden_posts') || '[]'); } catch(e) { return []; } });
 const [reportTarget, setReportTarget] = useState(null);
 const handleHideComment = (commentId) => { setHiddenComments((prev) => ({ ...prev, [commentId]: !prev[commentId] })); };
