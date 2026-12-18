@@ -105,7 +105,7 @@ export default function ZenithLiveApp() {
   const filteredUsers = users;
   const isFounder = currentUser?.email === FOUNDER_EMAIL;
   return (
-<div className="min-h-[100dvh] flex flex-col bg-[#06060c] text-white max-w-md mx-auto border-x border-amber-500/20">
+<div className="min-h-[100dvh] flex flex-col bg-[#06060c] text-white w-full">
       <header className="sticky top-0 z-30 bg-[#06060c]/95 backdrop-blur border-b-2 border-amber-500/40 px-4 py-3 flex items-center justify-between">
         <button onClick={goHome} className="flex items-center gap-3"><img src="/logo.png" alt="Zenith Live" className="w-14 h-14 rounded-full object-cover object-top border-[3px] border-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.7)]" /><div className="text-left leading-none"><h1 className="font-black text-xl tracking-wider text-amber-400 drop-shadow-[0_0_10px_rgba(251,191,36,0.8)]">ZENITH LIVE</h1><span className="text-[10px] text-amber-200/90 font-extrabold tracking-widest">GLOBAL CONNECT & PLAY • Tap Logo for Home</span></div></button>
         <div className="flex items-center gap-2"><button onClick={() => setActiveTab('wallet')} className="flex items-center gap-1 bg-[#121224] border border-amber-500/40 px-2.5 py-1 rounded-full text-xs font-extrabold text-amber-400"><Coins className="w-3.5 h-3.5" /> {myProfile?.coins ?? 50}</button><button onClick={() => setShowPaywall(true)} className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold ${isVip ? 'zenith-gold' : 'zenith-royal'}`}><Crown className="w-3.5 h-3.5" /> {isVip ? 'VIP' : 'Upgrade'}</button></div>
@@ -180,7 +180,7 @@ export default function ZenithLiveApp() {
           </div>
         )}
       </main>
-                            <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[#0a0a16]/95 backdrop-blur border-t border-amber-500/20 px-2 py-2 z-30">
+                            <nav className="fixed bottom-0 left-0 w-full bg-[#0a0a16]/95 backdrop-blur border-t border-amber-500/20 px-2 py-2 z-30">
         <div className="grid grid-cols-6 gap-1">
           <button onClick={() => setActiveTab('feed')} className={`flex flex-col items-center gap-0.5 py-1.5 rounded-xl ${activeTab === 'feed' ? 'text-amber-400 bg-amber-500/10' : 'text-slate-400'}`}><Flame className="w-5 h-5" /><span className="text-[9px] font-bold">Feed</span></button>
           <button onClick={() => setActiveTab('discover')} className={`flex flex-col items-center gap-0.5 py-1.5 rounded-xl ${activeTab === 'discover' ? 'text-amber-400 bg-amber-500/10' : 'text-slate-400'}`}><Globe className="w-5 h-5" /><span className="text-[9px] font-bold">Discover</span></button>
