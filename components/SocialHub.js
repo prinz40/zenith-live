@@ -20,6 +20,7 @@ export default function SocialHub() {
   const [showComments, setShowComments] = useState({});
   const [openMenu, setOpenMenu] = useState(null);
   const [viewPhoto, setViewPhoto] = useState(null);
+  const [viewerMenu, setViewerMenu] = useState(false);
   const [commentMenu, setCommentMenu] = useState(null);
   const [showReactions, setShowReactions] = useState(null);
   const [editPostId, setEditPostId] = useState(null);
@@ -493,15 +494,13 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
 <div className="flex items-center justify-between p-3 text-white">
 <button onClick={() => setViewPhoto(null)} className="text-2xl px-2">✕</button>
 <span className="text-sm font-semibold">{viewPhoto.author}</span>
-<button onClick={() => downloadPhoto(viewPhoto.media_url)} className="text-sm font-semibold px-2">Save</button>
+<button onClick={() => setViewerMenu(true)} className="text-xl font-semibold px-2">⋮</button>
 </div>
 <div className="flex-1 flex items-center justify-center overflow-hidden" onClick={() => setViewPhoto(null)}>
 <img src={viewPhoto.media_url} alt="" className="max-w-full max-h-full object-contain" />
 </div>
 <p className="text-white text-sm p-3">{viewPhoto.content}</p>
-<div className="p-3">
-<button onClick={() => downloadPhoto(viewPhoto.media_url)} className="block w-full text-center bg-white text-black py-2 rounded-full font-semibold">Save photo to phone</button>
-</div>
+  {viewerMenu && (<div className="fixed inset-0 z-[70] bg-black/50 flex items-end" onClick={() => setViewerMenu(false)}><div className="bg-white dark:bg-gray-900 w-full rounded-t-2xl p-4 pb-24 space-y-2 max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}><button onClick={() => { setViewerMenu(false); downloadPhoto(viewPhoto.media_url); }} className="w-full text-left px-3 py-2.5 text-sm">↓ Save</button><button onClick={() => { setViewerMenu(false); setViewPhoto(null); showToast('You will see fewer posts like this'); }} className="w-full text-left px-3 py-2.5 text-sm">🚫 I don't want to see this</button><button onClick={() => { setViewerMenu(false); showToast('Report coming soon'); }} className="w-full text-left px-3 py-2.5 text-sm">⚠️ Find support or report photo</button><button onClick={() => setViewerMenu(false)} className="w-full text-center py-2 text-sm font-bold">Cancel</button></div></div>)}
 </div>
 )}  
 
