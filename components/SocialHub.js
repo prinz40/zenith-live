@@ -126,6 +126,7 @@ const getFilterStyle = () => {
   const [aiOutput, setAiOutput] = useState('');
 
   const showToast = (m) => { setToast(m); setTimeout(() => setToast(''), 2500); };
+  const downloadPhoto = async (url) => { try { const r = await fetch(url); const b = await r.blob(); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = 'zenith-photo.jpg'; a.click(); URL.revokeObjectURL(u); showToast('Photo saved'); } catch(e) { window.open(url, '_blank'); } };
   const handleMusicSearch = (q) => {
     setMusicQuery(q);
     if (!q.trim()) { setMusicResults([]); return; }
@@ -492,14 +493,14 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
 <div className="flex items-center justify-between p-3 text-white">
 <button onClick={() => setViewPhoto(null)} className="text-2xl px-2">✕</button>
 <span className="text-sm font-semibold">{viewPhoto.author}</span>
-<a href={viewPhoto.media_url} download target="_blank" rel="noreferrer" className="text-sm font-semibold px-2">Save</a>
+<button onClick={() => downloadPhoto(viewPhoto.media_url)} className="text-sm font-semibold px-2">Save</button>
 </div>
 <div className="flex-1 flex items-center justify-center overflow-hidden" onClick={() => setViewPhoto(null)}>
 <img src={viewPhoto.media_url} alt="" className="max-w-full max-h-full object-contain" />
 </div>
 <p className="text-white text-sm p-3">{viewPhoto.content}</p>
 <div className="p-3">
-<a href={viewPhoto.media_url} download target="_blank" rel="noreferrer" className="block w-full text-center bg-white text-black py-2 rounded-full text-sm font-semibold">Save photo to phone</a>
+<button onClick={() => downloadPhoto(viewPhoto.media_url)} className="block w-full text-center bg-white text-black py-2 rounded-full font-semibold">Save photo to phone</button>
 </div>
 </div>
 )}  
