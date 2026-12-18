@@ -21,6 +21,8 @@ export default function SocialHub() {
   const [openMenu, setOpenMenu] = useState(null);
   const [viewPhoto, setViewPhoto] = useState(null);
   const [viewerMenu, setViewerMenu] = useState(false);
+  const [viewerHideMenu, setViewerHideMenu] = useState(false);
+const [viewerReport, setViewerReport] = useState(false);
   const [commentMenu, setCommentMenu] = useState(null);
   const [showReactions, setShowReactions] = useState(null);
   const [editPostId, setEditPostId] = useState(null);
@@ -500,9 +502,47 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
 <img src={viewPhoto.media_url} alt="" className="max-w-full max-h-full object-contain" />
 </div>
 <p className="text-white text-sm p-3">{viewPhoto.content}</p>
-  {viewerMenu && (<div className="fixed inset-0 z-[70] bg-black/50 flex items-end" onClick={() => setViewerMenu(false)}><div className="bg-white dark:bg-gray-900 w-full rounded-t-2xl p-4 pb-24 space-y-2 max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}><button onClick={() => { setViewerMenu(false); downloadPhoto(viewPhoto.media_url); }} className="w-full text-left px-3 py-2.5 text-sm">↓ Save</button><button onClick={() => { setViewerMenu(false); setViewPhoto(null); showToast('You will see fewer posts like this'); }} className="w-full text-left px-3 py-2.5 text-sm">🚫 I don't want to see this</button><button onClick={() => { setViewerMenu(false); showToast('Report coming soon'); }} className="w-full text-left px-3 py-2.5 text-sm">⚠️ Find support or report photo</button><button onClick={() => setViewerMenu(false)} className="w-full text-center py-2 text-sm font-bold">Cancel</button></div></div>)}
-</div>
-)}  
+  {viewerMenu && (
+  <div className="absolute inset-0 z-20" onClick={() => setViewerMenu(false)}>
+    <div className="absolute bottom-0 left-0 right-0 bg-white text-black rounded-t-2xl pb-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="flex justify-center pt-2 pb-1">
+        <div className="w-10 h-1.5 rounded-full bg-gray-300"></div>
+      </div>
+
+      <button onClick={() => { setViewerMenu(false); downloadPhoto(viewPhoto.media_url); }} className="flex items-center gap-4 w-full px-4 py-4 text-left border-b border-gray-100">
+        <span className="text-xl">⬇</span><span className="text-[17px]">Save</span>
+      </button>
+
+      <button onClick={() => { setViewerMenu(false); setViewerHideMenu(true); }} className="flex items-center gap-4 w-full px-4 py-4 text-left border-b border-gray-100">
+        <span className="text-xl">👁️‍🗨️</span><span className="text-[17px]">I don't want to see this</span>
+      </button>
+
+      <button onClick={() => { setViewerMenu(false); setViewerReport(true); }} className="flex items-center gap-4 w-full px-4 py-4 text-left">
+        <span className="text-xl">⚠️</span><span className="text-[17px]">Find support or report photo</span>
+      </button>
+    </div>
+  </div>
+)}
+{viewerHideMenu && (
+  <div className="absolute inset-0 z-30 bg-black/50 flex items-end" onClick={() => setViewerHideMenu(false)}>
+    <div className="w-full bg-white text-black rounded-t-2xl pb-5" onClick={(e) => e.stopPropagation()}>
+      <div className="flex justify-center pt-2 pb-1"><div className="w-10 h-1.5 rounded-full bg-gray-300"></div></div>
+      <p className="px-4 py-3 font-bold text-[17px]">I don't want to see this</p>
+      <button onClick={() => { setViewerHideMenu(false); setViewPhoto(null); showToast('You will see fewer posts like this'); }} className="w-full px-4 py-4 text-left border-t border-gray-100 text-[17px]">Snooze {viewPhoto?.author} for 30 days</button>
+      <button onClick={() => { setViewerHideMenu(false); setViewPhoto(null); showToast('You will see fewer posts like this'); }} className="w-full px-4 py-4 text-left border-t border-gray-100 text-[17px]">Hide all from {viewPhoto?.author}</button>
+    </div>
+  </div>
+)}
+
+{viewerReport && (
+  <div className="absolute inset-0 z-30 bg-white text-black flex flex-col">
+    <div className="flex items-center justify-between p-3 border-b"><button onClick={() => setViewerReport(false)}>←</button><b>Report</b><button onClick={() => setViewerReport(false)}>✕</button></div>
+    <p className="px-4 py-3 font-bold text-[17px]">Why are you reporting this photo?</p>
+    {['Bullying or harassment','Suicide or self-injury','Violent or graphic content','Selling or promoting restricted items','Nudity or sexual activity','Scam, fraud or false information','Intellectual property','I just don\'t like it'].map((r) => (
+      <button key={r} onClick={() => { setViewerReport(false); setViewPhoto(null); showToast('Thanks, we will review this photo'); }} className="w-full px-4 py-4 text-left border-t border-gray-100 text-[16px]">{r}</button>
+    ))}
+  </div>
+)}
 
                 {showReactions === p.id && (
                   <div className="flex gap-2 bg-gray-50 dark:bg-gray-800 p-2 rounded-full w-fit">
