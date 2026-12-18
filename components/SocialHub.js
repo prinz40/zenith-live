@@ -268,6 +268,7 @@ const handleLikeReply = async (postId, commentId, replyId) => {
 const getTotalComments = (post) => (post.comments || []).reduce((t, c) => t + 1 + (c.replies || []).length, 0);
   const [hiddenPosts, setHiddenPosts] = useState(() => { try { return JSON.parse(localStorage.getItem('zenith_hidden_posts') || '[]'); } catch(e) { return []; } });
 const [reportTarget, setReportTarget] = useState(null);
+  const [historyPost, setHistoryPost] = useState(null);
 const handleHideComment = (commentId) => { setHiddenComments((prev) => ({ ...prev, [commentId]: !prev[commentId] })); };
 const handleSharePost = async (p) => { const txt = (p.author || '') + ': ' + (p.content || ''); try { if (navigator.share) { await navigator.share({ text: txt, url: window.location.href }); } else { await navigator.clipboard.writeText(txt + ' ' + window.location.href); showToast('Link copied'); } } catch(e) {} setOpenMenu(null); };
 const handleShare = handleSharePost;
@@ -328,7 +329,7 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
         ))}
       </div>
 
-      <div className="max-w-xl mx-auto p-3 space-y-4">
+      <div className="max-w-none w-full mx-0 p-3 space-y-4">
         {/* COMPOSER */}
         {(activeView === 'feed' || activeView === 'profile') && (
           <div className="bg-white dark:bg-gray-900 p-4 rounded-xl space-y-3">
@@ -465,14 +466,14 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
                 {/* FACEBOOK MENU - REACTIONS, REPLY, LIKE, COPY, SHARE, HISTORY, HIDE, EDIT, REPORT, DELETE */}
                 {openMenu && (() => { const _p = posts.find((x) => x.id === openMenu); return (
 <div className="fixed inset-0 z-50 bg-black/60 flex items-end justify-center" onClick={() => setOpenMenu(null)}>
-<div className="bg-white dark:bg-gray-900 w-full max-w-md rounded-t-2xl p-4 space-y-2" onClick={(e) => e.stopPropagation()}>
+<div className="bg-white dark:bg-gray-900 w-full max-w-none rounded-t-2xl p-4 space-y-2" onClick={(e) => e.stopPropagation()}>
 <p className="font-bold text-center">Options</p>
 <button onClick={() => { setShowReactions(openMenu); setOpenMenu(null); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">😍 Reactions</button>
 <button onClick={() => { setShowComments((prev) => ({ ...prev, [openMenu]: true })); setReplyingTo(openMenu); setOpenMenu(null); showToast('Write a reply below'); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">💬 Reply</button>
 <button onClick={() => { if (_p) { const liked = _p.liked; const newLikes = (_p.likes || 0) + (liked ? -1 : 1); setPosts(posts.map((x) => x.id === openMenu ? { ...x, liked: !liked, likes: newLikes } : x)); } setOpenMenu(null); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">❤️ Like</button>
 <button onClick={() => { if (_p) navigator.clipboard.writeText(_p.content || ''); setOpenMenu(null); showToast('Copied'); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">📋 Copy</button>
 <button onClick={() => { if (_p) handleSharePost(_p); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">↗️ Share</button>
-<button onClick={() => { setOpenMenu(null); showToast('Post history: Created ' + (_p ? (_p.time || 'recently') : '')); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">🕐 History</button>
+<button onClick={() => { setHistoryPost(_p); setOpenMenu(null); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">🕘 History</button>
 {hiddenPosts.includes(openMenu) ? (
 <button onClick={() => handleUnhidePost(openMenu)} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">👁️ Unhide</button>
 ) : (
@@ -660,8 +661,18 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
         )}
       </div>
 
+{historyPost && (
+<div className="fixed inset-0 z-50 bg-white dark:bg-gray-900 flex flex-col">
+<div className="flex items-center gap-3 p-4 border-b"><button onClick={() => setHistoryPost(null)} className="text-2xl">←</button><p className="font-bold">View edit history</p></div>
+<div className="p-4 space-y-4 overflow-y-auto">
+<div className="border rounded-xl p-3"><p className="text-xs text-gray-500">{historyPost.created_at ? new Date(historyPost.created_at).toLocaleString() : 'Recently'} • Created</p><p className="mt-2">{historyPost.content || ''}</p><p className="text-xs text-gray-500 mt-2">By {historyPost.author || 'User'}</p></div>
+<div className="border rounded-xl p-3 bg-gray-50 dark:bg-gray-800"><p className="text-xs text-gray-500">Current version</p><p className="mt-2">{historyPost.content || ''}</p></div>
+<p className="text-center text-sm text-gray-500">No other edits yet.</p>
+</div>
+</div>
+)}
       {/* BOTTOM NAV - PHONE SCREEN NAV + RETURN BUTTON */}
-      <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white dark:bg-gray-900 border-t px-2 py-2 flex justify-around z-40 pb-[env(safe-area-inset-bottom)]">
+      <div className="fixed bottom-0 left-0 w-full max-w-none bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 py-1.5 shadow-lg flex justify-around items-center z-50 backdrop-blur-md bg-white/95 dark:bg-gray-900/95">
         <button onClick={() => { if (window.history.length > 1) window.history.back(); else setActiveView('feed'); }} className="flex flex-col items-center text-xs px-3 py-1">
           <span className="text-lg">←</span><span>Back</span>
         </button>
