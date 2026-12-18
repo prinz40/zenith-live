@@ -467,7 +467,7 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
                 {/* FACEBOOK MENU - REACTIONS, REPLY, LIKE, COPY, SHARE, HISTORY, HIDE, EDIT, REPORT, DELETE */}
                 {openMenu && (() => { const _p = posts.find((x) => x.id === openMenu); return (
 <div className="fixed inset-0 z-50 bg-black/60 flex items-end justify-center" onClick={() => setOpenMenu(null)}>
-<div className="bg-white dark:bg-gray-900 w-full max-w-none rounded-t-2xl p-4 space-y-2" onClick={(e) => e.stopPropagation()}>
+<div className="bg-white dark:bg-gray-900 w-full max-w-none rounded-t-2xl p-4 pb-24 space-y-2 max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
 <p className="font-bold text-center">Options</p>
 <button onClick={() => { setShowReactions(openMenu); setOpenMenu(null); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">😍 Reactions</button>
 <button onClick={() => { setShowComments((prev) => ({ ...prev, [openMenu]: true })); setReplyingTo(openMenu); setOpenMenu(null); showToast('Write a reply below'); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">💬 Reply</button>
@@ -582,7 +582,7 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
 ))}
 {commentMenu && (
 <div className="fixed inset-0 z-50 bg-black/60 flex items-end justify-center" onClick={() => setCommentMenu(null)}>
-<div className="bg-white dark:bg-gray-900 w-full max-w-md rounded-t-2xl p-4 space-y-2" onClick={(e) => e.stopPropagation()}>
+<div className="bg-white dark:bg-gray-900 w-full max-w-md rounded-t-2xl p-4 pb-24 space-y-2 max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
 <p className="font-bold text-center">Options</p>
 <p className="text-center text-xs text-gray-500">React to this comment</p>
 <button onClick={() => { const id = commentMenu.kind === 'reply' ? commentMenu.parentId : commentMenu.item.id; setReplyingTo(id); setReplyText((prev) => ({ ...prev, [id]: '@' + commentMenu.item.author + ' ' })); setCommentMenu(null); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">💬 Reply</button>
