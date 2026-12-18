@@ -542,6 +542,7 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
       <button key={r} onClick={() => { setViewerReport(false); setViewPhoto(null); showToast('Thanks, we will review this photo'); }} className="w-full px-4 py-4 text-left border-t border-gray-100 text-[16px]">{r}</button>
     ))}
   </div>
+</div>
 )}
 
                 {showReactions === p.id && (
