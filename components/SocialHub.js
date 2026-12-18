@@ -19,6 +19,7 @@ export default function SocialHub() {
   const [commentText, setCommentText] = useState({});
   const [showComments, setShowComments] = useState({});
   const [openMenu, setOpenMenu] = useState(null);
+  const [viewPhoto, setViewPhoto] = useState(null);
   const [commentMenu, setCommentMenu] = useState(null);
   const [showReactions, setShowReactions] = useState(null);
   const [editPostId, setEditPostId] = useState(null);
@@ -486,6 +487,22 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
 </div>
 </div>
 ); })()}
+{viewPhoto && (
+<div className="fixed inset-0 z-[60] bg-black flex flex-col">
+<div className="flex items-center justify-between p-3 text-white">
+<button onClick={() => setViewPhoto(null)} className="text-2xl px-2">✕</button>
+<span className="text-sm font-semibold">{viewPhoto.author}</span>
+<a href={viewPhoto.media_url} download target="_blank" rel="noreferrer" className="text-sm font-semibold px-2">Save</a>
+</div>
+<div className="flex-1 flex items-center justify-center overflow-hidden" onClick={() => setViewPhoto(null)}>
+<img src={viewPhoto.media_url} alt="" className="max-w-full max-h-full object-contain" />
+</div>
+<p className="text-white text-sm p-3">{viewPhoto.content}</p>
+<div className="p-3">
+<a href={viewPhoto.media_url} download target="_blank" rel="noreferrer" className="block w-full text-center bg-white text-black py-2 rounded-full text-sm font-semibold">Save photo to phone</a>
+</div>
+</div>
+)}  
 
                 {showReactions === p.id && (
                   <div className="flex gap-2 bg-gray-50 dark:bg-gray-800 p-2 rounded-full w-fit">
@@ -507,8 +524,7 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
                   <p style={{ color: p.text_color || '#000000' }} className={`${p.text_size || 'text-sm'} whitespace-pre-wrap text-${p.text_align || 'left'}`}>{p.content}</p>
                 )}
 
-                {p.media_url && (p.media_type === 'video' ? <video src={p.media_url} controls className="w-full rounded-xl max-h-[70vh] object-cover" /> : <img src={p.media_url} alt="" className="w-full rounded-xl max-h-[70vh] object-cover" style={{ filter: p.filter === 'Noir' ? `grayscale(1) brightness(${(p.brightness || 100)/100})` : p.filter === 'Vintage' ? `sepia(0.5) brightness(${(p.brightness || 100)/100})` : p.filter === 'Cinematic' ? `contrast(1.2) brightness(${(p.brightness || 100)/100})` : p.filter === 'Golden Hour' ? `sepia(0.4) saturate(1.4) brightness(${(p.brightness || 100)/100})` : p.filter === 'Afro Pop' ? `saturate(1.6) brightness(${(p.brightness || 100)/100})` : `brightness(${(p.brightness || 100)/100})` }} 
-/>)}
+                {p.media_url && (p.media_type === 'video' ? <video src={p.media_url} controls onClick={() => setViewPhoto(p)} style={{ cursor: 'pointer' }} className="w-full rounded-xl max-h-[70vh] object-cover" /> : <img src={p.media_url} alt="" onClick={() => setViewPhoto(p)} style={{ cursor: 'pointer' }} className="w-full rounded-xl max-h-[70vh] object-cover" />)}
                 {/* ===== PASTE 1C - FEED MUSIC PLAYER ===== */}
 {(p.music || p.musicUrl || p.song_title || p.song_link) && (
   <div style={{ marginTop: '10px', background: '#111', borderRadius: '12px', padding: '10px', display: 'flex', alignItems: 'center', gap: '10px', border: '1px solid #333' }}>
