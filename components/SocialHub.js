@@ -437,11 +437,11 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
           </div>
         )}
         {/* RETURN BUTTON - SHOWS ON EVERY SCREEN EXCEPT FEED */}
-        {activeView !== 'feed' && (
-          <button onClick={() => { if (window.history.length > 1) window.history.back(); else setActiveView('feed'); }} className="flex items-center gap-2 bg-white dark:bg-gray-900 px-4 py-2 rounded-full text-sm font-semibold shadow">
-            ← Back
-          </button>
-        )}
+{activeView !== 'feed' && (
+<button onClick={() => setActiveView('feed')} className="flex items-center gap-2 bg-white dark:bg-gray-900 px-4 py-2 rounded-full text-sm font-semibold shadow">
+← Back
+</button>
+)}
 
         {/* FEED - WITH FACEBOOK MENU INTACT */}
         {activeView === 'feed' && (
