@@ -543,7 +543,7 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
     ))}
   </div>
 )}
-
+</div>
 )}
 
                 {showReactions === p.id && (
