@@ -267,9 +267,15 @@ const handleLikeReply = async (postId, commentId, replyId) => {
   const [hiddenComments, setHiddenComments] = useState({});
 const getTotalComments = (post) => (post.comments || []).reduce((t, c) => t + 1 + (c.replies || []).length, 0);
 const handleHideComment = (commentId) => setHiddenComments({ ...hiddenComments, [commentId]: !hiddenComments[commentId] });
-  const handleCopy = (p) => { navigator.clipboard?.writeText(p.content || ''); showToast('Copied to clipboard'); setOpenMenu(null); };
-  const handleShare = (p) => { showToast('Post shared!'); setOpenMenu(null); };
-  const handleDelete = (id) => { setPosts(posts.filter((p) => p.id !== id)); setOpenMenu(null); showToast('Post deleted'); };
+  const [hiddenPosts, setHiddenPosts] = useState(() => { try { return JSON.parse(localStorage.getItem('zenith_hidden_posts') || '[]'); } catch(e) { return []; } });
+const [reportTarget, setReportTarget] = useState(null);
+const handleHideComment = (commentId) => { setHiddenComments((prev) => ({ ...prev, [commentId]: !prev[commentId] })); };
+const handleSharePost = async (p) => { const txt = (p.author || '') + ': ' + (p.content || ''); try { if (navigator.share) { await navigator.share({ text: txt, url: window.location.href }); } else { await navigator.clipboard.writeText(txt + ' ' + window.location.href); showToast('Link copied'); } } catch(e) {} setOpenMenu(null); };
+const handleShare = handleSharePost;
+const handleHidePost = (id) => { const next = [...hiddenPosts, id]; setHiddenPosts(next); localStorage.setItem('zenith_hidden_posts', JSON.stringify(next)); setOpenMenu(null); showToast('Post hidden'); };
+const handleUnhidePost = (id) => { const next = hiddenPosts.filter((x) => x !== id); setHiddenPosts(next); localStorage.setItem('zenith_hidden_posts', JSON.stringify(next)); showToast('Post unhidden'); };
+const handleDelete = async (id) => { const next = [...hiddenPosts, id]; setHiddenPosts(next); localStorage.setItem('zenith_hidden_posts', JSON.stringify(next)); setPosts(posts.filter((p) => p.id !== id)); setOpenMenu(null); showToast('Post deleted'); try { await supabase.from('posts').delete().eq('id', id); } catch(e) {} };
+const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassment or abuse','Suicide or self-harm','Violent, hateful or disturbing content','Selling or promoting restricted items','Adult content','Scam, fraud or false information','Intellectual property',"I don't want to see this"];
   const handleCreateGroup = () => {
     if (!newGroupName.trim()) return;
     setGroups([{ id: Date.now().toString(), name: newGroupName, members: 1 }, ...groups]);
@@ -446,7 +452,11 @@ const handleHideComment = (commentId) => setHiddenComments({ ...hiddenComments, 
                 <p className="text-sm text-gray-500 mt-1">Tap "What's on your mind?" above to create your first post!</p>
               </div>
             )}
-            {filteredPosts.map((p) => (
+{hiddenPosts.length > 0 && (
+<div className="bg-gray-100 dark:bg-gray-900 p-3 rounded-xl text-center text-sm">You hid {hiddenPosts.length} post(s).
+<button onClick={() => { setHiddenPosts([]); localStorage.setItem('zenith_hidden_posts', JSON.stringify([])); showToast('Hidden posts shown'); }} className="font-bold underline">Show hidden posts</button></div>
+)}          
+{filteredPosts.filter((p) => !hiddenPosts.includes(p.id)).map((p) => (
               <div key={p.id} className="bg-white dark:bg-gray-900 p-4 rounded-xl space-y-3 relative">
                 <div className="flex justify-between items-start">
                   <div><p className="font-bold text-sm">{p.author}</p><p className="text-xs text-gray-400">{new Date(p.created_at).toLocaleString()}</p></div>
@@ -454,21 +464,28 @@ const handleHideComment = (commentId) => setHiddenComments({ ...hiddenComments, 
                 </div>
 
                 {/* FACEBOOK MENU - REACTIONS, REPLY, LIKE, COPY, SHARE, HISTORY, HIDE, EDIT, REPORT, DELETE */}
-                {openMenu === p.id && (
-                  <div className="absolute right-4 top-12 z-20 bg-white dark:bg-gray-800 border rounded-xl shadow-lg p-2 w-48 space-y-1">
-                    <button onClick={() => { setShowReactions(p.id); setOpenMenu(null); }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm">😍 Reactions</button>
-                    <button onClick={() => { setShowComments({ ...showComments, [p.id]: true }); setOpenMenu(null); }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2"><Reply size={14} /> Reply</button>
-                    <button onClick={() => { handleLike(p.id); setOpenMenu(null); }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2"><ThumbsUp size={14} /> Like</button>
-                    <button onClick={() => handleCopy(p)} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2"><Copy size={14} /> Copy</button>
-                    <button onClick={() => handleShare(p)} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2"><Share2 size={14} /> Share</button>
-                    <button onClick={() => { showToast('Post history: Created ' + new Date(p.created_at).toLocaleString()); setOpenMenu(null); }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2"><History size={14} /> History</button>
-                    <button onClick={() => { setPosts(posts.filter((x) => x.id !== p.id)); setOpenMenu(null); showToast('Post hidden'); }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2"><EyeOff size={14} /> Hide</button>
-                    <button onClick={() => { setEditPostId(p.id); setEditText(p.content); setOpenMenu(null); }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2"><Edit3 size={14} /> Edit</button>
-                    <button onClick={() => { showToast('Post reported - thank you'); setOpenMenu(null); }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2"><Flag size={14} /> Report</button>
-                    <button onClick={() => handleDelete(p.id)} className="w-full text-left px-3 py-2 rounded-lg hover:bg-red-50 text-red-600 text-sm flex gap-2"><Trash2 size={14} /> Delete</button>
-                  <button onClick={() => setOpenMenu(null)} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-sm flex gap-2">✕ Cancel</button>
-                  </div>
-                )}
+                {openMenu && (() => { const _p = posts.find((x) => x.id === openMenu); return (
+<div className="fixed inset-0 z-50 bg-black/60 flex items-end justify-center" onClick={() => setOpenMenu(null)}>
+<div className="bg-white dark:bg-gray-900 w-full max-w-md rounded-t-2xl p-4 space-y-2" onClick={(e) => e.stopPropagation()}>
+<p className="font-bold text-center">Options</p>
+<button onClick={() => { setShowReactions(openMenu); setOpenMenu(null); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">😍 Reactions</button>
+<button onClick={() => { setShowComments((prev) => ({ ...prev, [openMenu]: true })); setReplyingTo(openMenu); setOpenMenu(null); showToast('Write a reply below'); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">💬 Reply</button>
+<button onClick={() => { if (_p) { const liked = _p.liked; const newLikes = (_p.likes || 0) + (liked ? -1 : 1); setPosts(posts.map((x) => x.id === openMenu ? { ...x, liked: !liked, likes: newLikes } : x)); } setOpenMenu(null); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">❤️ Like</button>
+<button onClick={() => { if (_p) navigator.clipboard.writeText(_p.content || ''); setOpenMenu(null); showToast('Copied'); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">📋 Copy</button>
+<button onClick={() => { if (_p) handleSharePost(_p); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">↗️ Share</button>
+<button onClick={() => { setOpenMenu(null); showToast('Post history: Created ' + (_p ? (_p.time || 'recently') : '')); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">🕐 History</button>
+{hiddenPosts.includes(openMenu) ? (
+<button onClick={() => handleUnhidePost(openMenu)} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">👁️ Unhide</button>
+) : (
+<button onClick={() => handleHidePost(openMenu)} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">🚫 Hide</button>
+)}
+<button onClick={() => { setOpenMenu(null); showToast('Edit post coming soon'); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">✏️ Edit</button>
+<button onClick={() => { setReportTarget({ type: 'post', postId: openMenu }); setOpenMenu(null); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">⚠️ Report</button>
+<button onClick={() => handleDelete(openMenu)} className="w-full text-left px-3 py-2.5 text-sm bg-red-100 dark:bg-red-900/30 text-red-600 rounded-xl">🗑️ Delete</button>
+<button onClick={() => setOpenMenu(null)} className="w-full text-center py-2 text-sm font-bold">Cancel</button>
+</div>
+</div>
+); })()}
 
                 {showReactions === p.id && (
                   <div className="flex gap-2 bg-gray-50 dark:bg-gray-800 p-2 rounded-full w-fit">
@@ -560,11 +577,24 @@ const handleHideComment = (commentId) => setHiddenComments({ ...hiddenComments, 
 ) : (
 <button onClick={() => { handleHideComment(commentMenu.item.id); setCommentMenu(null); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">🚫 Hide</button>
 )}
-<button onClick={() => { setCommentMenu(null); showToast('Thanks. We have received your report.'); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">⚠️ Report comment</button>
+<button onClick={() => { setReportTarget({ type: 'comment', item: commentMenu.item }); setCommentMenu(null); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">⚠️ Report comment</button>
 <button onClick={() => setCommentMenu(null)} className="w-full text-center py-2 text-sm font-bold">Cancel</button>
 </div>
 </div>
 )}
+{reportTarget && (
+<div className="fixed inset-0 z-50 bg-black/60 flex items-end justify-center" onClick={() => setReportTarget(null)}>
+<div className="bg-white dark:bg-gray-900 w-full max-w-md rounded-t-2xl p-4 space-y-2 max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+<p className="font-bold text-center">Report</p>
+<p className="text-sm font-bold">Why are you reporting this {reportTarget.type === 'post' ? 'post' : 'comment'}?</p>
+<p className="text-xs text-gray-500">If someone is in immediate danger, get help before reporting. Don't wait.</p>
+{REPORT_REASONS.map((r) => (
+<button key={r} onClick={() => { if (reportTarget.type === 'post') { handleHidePost(reportTarget.postId); } else if (reportTarget.item) { handleHideComment(reportTarget.item.id); } setReportTarget(null); showToast('Thanks. We have received your report.'); }} className="w-full flex justify-between items-center text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl"><span>{r}</span><span>›</span></button>
+))}
+<button onClick={() => setReportTarget(null)} className="w-full text-center py-2 text-sm font-bold">Cancel</button>
+</div>
+</div>
+)}  
   <div className="flex gap-2">
 <input value={commentText[p.id] || ''} onChange={(e) => setCommentText({ ...commentText, [p.id]: e.target.value })} placeholder="Write a comment..." className="flex-1 p-2 rounded-lg bg-gray-100 dark:bg-gray-800 text-sm" />
 <button onClick={() => handleAddComment(p.id)} className="px-3 py-2 bg-purple-600 text-white rounded-lg text-sm">Send</button>
