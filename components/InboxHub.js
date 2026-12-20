@@ -279,18 +279,18 @@ const VoiceAudio = ({ src }) => {
 
       {inboxMessage && <div className="bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-3 rounded-xl">{inboxMessage}</div>}
 
-      <div ref={scrollRef} className="h-72 overflow-y-auto space-y-2 p-2 bg-[#0a0a14] rounded-2xl border border-slate-800">
+      <div ref={scrollRef} className="h-[calc(100dvh-210px)] overflow-y-auto space-y-2 p-2 bg-[#0a0a14] rounded-2xl border border-slate-800">
         {showMsgMenu && selectedMsg && (
 <div className="fixed inset-0 z-50 bg-black/70 flex items-end justify-center" onClick={closeMsgMenu}>
 <div className="bg-slate-900 w-full max-w-md rounded-t-2xl p-4 space-y-2" onClick={(e)=>e.stopPropagation()}>
 <p className="text-center text-xs text-slate-400">Message options</p>
 {selectedMsg.content && <button onClick={doCopy} className="w-full text-left p-3 rounded-xl bg-slate-800">📋 Copy Text</button>}
-{selectedMsg.sender_id === currentUser && selectedMsg.content && !selectedMsg.is_deleted && <button onClick={startEdit} className="w-full text-left p-3 rounded-xl bg-slate-800">✏️ Edit Message</button>}
+{selectedMsg.isMine && selectedMsg.content && !selectedMsg.is_deleted && <button onClick={startEdit} className="w-full text-left p-3 rounded-xl bg-slate-800">✏️ Edit Message</button>}
 <button onClick={()=>{setShowMsgMenu(false); setShowForward(true);}} className="w-full text-left p-3 rounded-xl bg-slate-800">➡️ Forward</button>
 <button onClick={()=>setShowDeleteChoice(true)} className="w-full text-left p-3 rounded-xl bg-red-900/50 text-red-200">🗑️ Delete...</button>
 <button onClick={closeMsgMenu} className="w-full text-center p-3 rounded-xl bg-slate-800">Cancel</button>
 {showDeleteChoice && <div className="space-y-2 pt-2">
-{selectedMsg.sender_id === currentUser && <button onClick={doDeleteForEveryone} className="w-full p-3 rounded-xl bg-red-600">Delete for Everyone</button>}
+{selectedMsg.isMine && <button onClick={doDeleteForEveryone} className="w-full p-3 rounded-xl bg-red-600">Delete for Everyone</button>}
 <button onClick={doDeleteForMe} className="w-full p-3 rounded-xl bg-slate-700">Delete for Me</button>
 </div>}
 </div></div>)}
@@ -316,7 +316,7 @@ const VoiceAudio = ({ src }) => {
             <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[78%] rounded-2xl px-3 py-2 text-xs ${mine ? 'zenith-gold font-semibold' : 'bg-slate-800 text-white'}`}>
                 <p className="text-[9px] opacity-70 mb-0.5">{mine ? 'You' : m.sender_name}</p>
-<button onClick={()=>openMsgMenu(m)} className="float-right text-[14px] opacity-70 px-1">⋮</button>
+<button onClick={()=>openMsgMenu({...m, isMine: mine})} className="float-right text-[14px] opacity-70 px-1">⋮</button>
                 {m.image_url && <img src={m.image_url} alt="Chat photo" onClick={() => setPreviewImage(m.image_url)} className="rounded-xl w-full max-w-[200px] cursor-pointer mb-1" />}
                 {m.is_deleted ? <p className="italic opacity-60">🚫 This message was deleted</p> : <>{m.content && <p>{m.content}</p>}{m.edited_at && <span className="text-[8px] opacity-60"> Edited</span>}</>}
                 {m.audio_url && <VoiceAudio src={m.audio_url} />}
