@@ -27,6 +27,7 @@ const [editingMsg, setEditingMsg] = useState(null);
 const [editText, setEditText] = useState('');
 const [showForward, setShowForward] = useState(false);
 const [showDeleteChoice, setShowDeleteChoice] = useState(false);
+  const otherUsers = (users || []).filter(u => u.id !== currentUser?.id);
   // Auto-scroll to latest message
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
