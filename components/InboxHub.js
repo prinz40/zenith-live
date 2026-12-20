@@ -209,9 +209,19 @@ setInboxMessage('');
           }
 const VoiceAudio = ({ src }) => {
   const [dur, setDur] = useState(0);
+  const audioRef = useRef(null);
+  const fixDur = (e) => {
+    const d = e.target.duration;
+    if (d === Infinity) {
+      e.target.currentTime = 10000000;
+    } else if (isFinite(d) && d > 0) {
+      setDur(d);
+      if (e.target.currentTime > 0) e.target.currentTime = 0;
+    }
+  };
   return (
     <div className="flex items-center gap-2">
-      <audio src={src} preload="metadata" controls className="h-8 w-44 mt-1" onLoadedMetadata={(e) => setDur(e.target.duration || 0)} />
+      <audio ref={audioRef} src={src} preload="metadata" controls className="h-8 w-44 mt-1" onLoadedMetadata={fixDur} onDurationChange={fixDur} />
       <span className="text-[10px] opacity-70">{formatTime(Math.round(dur))}</span>
     </div>
   );
