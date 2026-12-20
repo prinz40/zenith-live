@@ -71,7 +71,7 @@ const [showDeleteChoice, setShowDeleteChoice] = useState(false);
       setInboxMessage('Could not load messages. Check RLS for messages table: ' + error.message);
       return;
     }
-    if (data) setMessages(data);
+    if (data) setMessages(data.filter(m => !(m.deleted_for || []).includes(currentUser.id)));
   };
 
   // FREE TIER: Text Chat is FREE for everyone. No VIP check.
@@ -222,11 +222,16 @@ const doCopy = async () => {
   closeMsgMenu();
 };
 const doDeleteForEveryone = async () => {
-  await supabase.from('messages').update({ is_deleted: true }).eq('id', selectedMsg.id);
+  const { error } = await supabase.from('messages').update({ is_deleted: true, content: '🚫 This message was deleted' }).eq('id', selectedMsg.id);
+  if (error) { alert('Delete failed: ' + error.message); return; }
   setMessages(prev => prev.map(x => x.id === selectedMsg.id ? { ...x, is_deleted: true } : x));
   closeMsgMenu();
 };
-const doDeleteForMe = () => {
+const doDeleteForMe = async () => {
+  const oldList = selectedMsg.deleted_for || [];
+  const newList = [...oldList, currentUser.id];
+  const { error } = await supabase.from('messages').update({ deleted_for: newList }).eq('id', selectedMsg.id);
+  if (error) { alert('Delete failed: ' + error.message); return; }
   setMessages(prev => prev.filter(x => x.id !== selectedMsg.id));
   closeMsgMenu();
 };
