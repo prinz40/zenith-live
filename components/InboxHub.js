@@ -207,6 +207,15 @@ setInboxMessage('');
       </div>
     );
           }
+const VoiceAudio = ({ src }) => {
+  const [dur, setDur] = React.useState(0);
+  return (
+    <div className="flex items-center gap-2">
+      <audio src={src} controls className="h-8 w-44 mt-1" onLoadedMetadata={(e) => setDur(e.target.duration || 0)} />
+      <span className="text-[10px] opacity-70">{formatTime(Math.round(dur))}</span>
+    </div>
+  );
+};
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2 border-b border-amber-500/20 pb-2">
@@ -232,7 +241,7 @@ setInboxMessage('');
                 <p className="text-[9px] opacity-70 mb-0.5">{mine ? 'You' : m.sender_name}</p>
                 {m.image_url && <img src={m.image_url} alt="Chat photo" onClick={() => setPreviewImage(m.image_url)} className="rounded-xl w-full max-w-[200px] cursor-pointer mb-1" />}
                 {m.content && <p>{m.content}</p>}
-                {m.audio_url && <audio src={m.audio_url} controls className="h-8 w-44 mt-1" />}
+                {m.audio_url && <VoiceAudio src={m.audio_url} />}
                 <p className="text-[8px] opacity-60 mt-1">{new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
               </div>
             </div>
