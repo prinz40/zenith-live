@@ -19,7 +19,14 @@ const formatTime = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0
   const chunksRef = useRef([]);
   const scrollRef = useRef(null);
   const imageInputRef = useRef(null);
-
+  
+// --- Chat Actions: Delete / Copy / Edit / Forward ---
+const [selectedMsg, setSelectedMsg] = useState(null);
+const [showMsgMenu, setShowMsgMenu] = useState(false);
+const [editingMsg, setEditingMsg] = useState(null);
+const [editText, setEditText] = useState('');
+const [showForward, setShowForward] = useState(false);
+const [showDeleteChoice, setShowDeleteChoice] = useState(false);
   // Auto-scroll to latest message
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -207,6 +214,37 @@ setInboxMessage('');
       </div>
     );
           }
+// --- Chat Actions Functions ---
+const openMsgMenu = (m) => { setSelectedMsg(m); setShowMsgMenu(true); };
+const closeMsgMenu = () => { setSelectedMsg(null); setShowMsgMenu(false); setShowDeleteChoice(false); };
+const doCopy = async () => {
+  try { await navigator.clipboard.writeText(selectedMsg?.content || ''); } catch(e) {}
+  closeMsgMenu();
+};
+const doDeleteForEveryone = async () => {
+  await supabase.from('messages').update({ is_deleted: true }).eq('id', selectedMsg.id);
+  setMessages(prev => prev.map(x => x.id === selectedMsg.id ? { ...x, is_deleted: true } : x));
+  closeMsgMenu();
+};
+const doDeleteForMe = () => {
+  setMessages(prev => prev.filter(x => x.id !== selectedMsg.id));
+  closeMsgMenu();
+};
+const startEdit = () => { setEditingMsg(selectedMsg); setEditText(selectedMsg.content || ''); setShowMsgMenu(false); };
+const saveEdit = async () => {
+  if (!editText.trim()) return;
+  await supabase.from('messages').update({ content: editText, edited_at: new Date().toISOString() }).eq('id', editingMsg.id);
+  setMessages(prev => prev.map(x => x.id === editingMsg.id ? { ...x, content: editText, edited_at: new Date().toISOString() } : x));
+  setEditingMsg(null); setSelectedMsg(null);
+};
+const doForward = async (targetUser) => {
+  await supabase.from('messages').insert({
+    sender_id: currentUser.id, sender_name: myProfile?.full_name || currentUser.user_metadata?.full_name || 'Zenith Member',
+    receiver_id: targetUser.id, content: selectedMsg.content || '',
+    image_url: selectedMsg.image_url || null, audio_url: selectedMsg.audio_url || null,
+  });
+  setShowForward(false); closeMsgMenu();
+};
 const VoiceAudio = ({ src }) => {
   const [dur, setDur] = useState(0);
   const audioRef = useRef(null);
@@ -242,6 +280,35 @@ const VoiceAudio = ({ src }) => {
       {inboxMessage && <div className="bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-3 rounded-xl">{inboxMessage}</div>}
 
       <div ref={scrollRef} className="h-72 overflow-y-auto space-y-2 p-2 bg-[#0a0a14] rounded-2xl border border-slate-800">
+        {showMsgMenu && selectedMsg && (
+<div className="fixed inset-0 z-50 bg-black/70 flex items-end justify-center" onClick={closeMsgMenu}>
+<div className="bg-slate-900 w-full max-w-md rounded-t-2xl p-4 space-y-2" onClick={(e)=>e.stopPropagation()}>
+<p className="text-center text-xs text-slate-400">Message options</p>
+{selectedMsg.content && <button onClick={doCopy} className="w-full text-left p-3 rounded-xl bg-slate-800">📋 Copy Text</button>}
+{selectedMsg.sender_id === currentUser && selectedMsg.content && !selectedMsg.is_deleted && <button onClick={startEdit} className="w-full text-left p-3 rounded-xl bg-slate-800">✏️ Edit Message</button>}
+<button onClick={()=>{setShowMsgMenu(false); setShowForward(true);}} className="w-full text-left p-3 rounded-xl bg-slate-800">➡️ Forward</button>
+<button onClick={()=>setShowDeleteChoice(true)} className="w-full text-left p-3 rounded-xl bg-red-900/50 text-red-200">🗑️ Delete...</button>
+<button onClick={closeMsgMenu} className="w-full text-center p-3 rounded-xl bg-slate-800">Cancel</button>
+{showDeleteChoice && <div className="space-y-2 pt-2">
+{selectedMsg.sender_id === currentUser && <button onClick={doDeleteForEveryone} className="w-full p-3 rounded-xl bg-red-600">Delete for Everyone</button>}
+<button onClick={doDeleteForMe} className="w-full p-3 rounded-xl bg-slate-700">Delete for Me</button>
+</div>}
+</div></div>)}
+{showForward && (
+<div className="fixed inset-0 z-50 bg-black/70 flex items-end justify-center" onClick={()=>setShowForward(false)}>
+<div className="bg-slate-900 w-full max-w-md rounded-t-2xl p-4 space-y-2" onClick={(e)=>e.stopPropagation()}>
+<p className="text-center text-xs text-slate-400">Forward to...</p>
+{otherUsers.map(u=>(
+<button key={u.id} onClick={()=>doForward(u)} className="w-full text-left p-3 rounded-xl bg-slate-800">{u.full_name} • {u.country}</button>
+))}
+<button onClick={()=>setShowForward(false)} className="w-full text-center p-3 rounded-xl bg-slate-800">Cancel</button>
+</div></div>)}
+{editingMsg && (
+<div className="fixed bottom-20 left-0 right-0 z-50 px-4"><div className="bg-slate-900 rounded-2xl p-3 flex gap-2">
+<input value={editText} onChange={(e)=>setEditText(e.target.value)} className="flex-1 text-black rounded px-3 py-2" autoFocus />
+<button onClick={saveEdit} className="bg-amber-500 text-black px-4 rounded-xl font-bold">Save</button>
+<button onClick={()=>setEditingMsg(null)} className="bg-slate-700 px-3 rounded-xl">✕</button>
+</div></div>)}
         {messages.length === 0 && <p className="text-center text-xs text-slate-500 py-10">Say hello, send a picture or voice note!<br/>FREE Chat. Be kind. No explicit content. Respect each other.</p>}
         {messages.map((m) => {
           const mine = m.sender_id === currentUser.id;
@@ -249,8 +316,9 @@ const VoiceAudio = ({ src }) => {
             <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[78%] rounded-2xl px-3 py-2 text-xs ${mine ? 'zenith-gold font-semibold' : 'bg-slate-800 text-white'}`}>
                 <p className="text-[9px] opacity-70 mb-0.5">{mine ? 'You' : m.sender_name}</p>
+<button onClick={()=>openMsgMenu(m)} className="float-right text-[14px] opacity-70 px-1">⋮</button>
                 {m.image_url && <img src={m.image_url} alt="Chat photo" onClick={() => setPreviewImage(m.image_url)} className="rounded-xl w-full max-w-[200px] cursor-pointer mb-1" />}
-                {m.content && <p>{m.content}</p>}
+                {m.is_deleted ? <p className="italic opacity-60">🚫 This message was deleted</p> : <>{m.content && <p>{m.content}</p>}{m.edited_at && <span className="text-[8px] opacity-60"> Edited</span>}</>}
                 {m.audio_url && <VoiceAudio src={m.audio_url} />}
                 <p className="text-[8px] opacity-60 mt-1">{new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
               </div>
