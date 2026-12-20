@@ -211,7 +211,7 @@ const VoiceAudio = ({ src }) => {
   const [dur, setDur] = useState(0);
   return (
     <div className="flex items-center gap-2">
-      <audio src={src} controls className="h-8 w-44 mt-1" onLoadedMetadata={(e) => setDur(e.target.duration || 0)} />
+      <audio src={src} preload="metadata" controls className="h-8 w-44 mt-1" onLoadedMetadata={(e) => setDur(e.target.duration || 0)} />
       <span className="text-[10px] opacity-70">{formatTime(Math.round(dur))}</span>
     </div>
   );
