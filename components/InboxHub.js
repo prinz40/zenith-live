@@ -222,9 +222,10 @@ const doCopy = async () => {
   closeMsgMenu();
 };
 const doDeleteForEveryone = async () => {
-  const { error } = await supabase.from('messages').update({ is_deleted: true, content: '🚫 This message was deleted' }).eq('id', selectedMsg.id);
+  const { error } = await supabase.from('messages').update({ is_deleted: true, content: '🚫 This message was deleted', image_url: null, audio_url: null }).eq('id', selectedMsg.id);
+setMessages(prev => prev.map(x => x.id === selectedMsg.id ? { ...x, is_deleted: true, content: '🚫 This message was deleted', image_url: null, audio_url: null } : x));
   if (error) { alert('Delete failed: ' + error.message); return; }
-  setMessages(prev => prev.map(x => x.id === selectedMsg.id ? { ...x, is_deleted: true } : x));
+  
   closeMsgMenu();
 };
 const doDeleteForMe = async () => {
@@ -322,9 +323,12 @@ const VoiceAudio = ({ src }) => {
               <div className={`max-w-[78%] rounded-2xl px-3 py-2 text-xs ${mine ? 'zenith-gold font-semibold' : 'bg-slate-800 text-white'}`}>
                 <p className="text-[9px] opacity-70 mb-0.5">{mine ? 'You' : m.sender_name}</p>
 <button onClick={()=>openMsgMenu({...m, isMine: mine})} className="float-right text-[14px] opacity-70 px-1">⋮</button>
-                {m.image_url && <img src={m.image_url} alt="Chat photo" onClick={() => setPreviewImage(m.image_url)} className="rounded-xl w-full max-w-[200px] cursor-pointer mb-1" />}
-                {m.is_deleted ? <p className="italic opacity-60">🚫 This message was deleted</p> : <>{m.content && <p>{m.content}</p>}{m.edited_at && <span className="text-[8px] opacity-60"> Edited</span>}</>}
-                {m.audio_url && <VoiceAudio src={m.audio_url} />}
+                {m.is_deleted ? <p className="italic opacity-60">This message was deleted</p> : (<>
+  {m.image_url && <img src={m.image_url} alt="Chat photo" onClick={() => setPreviewImage(m.image_url)} className="rounded-xl w-full max-w-[200px] cursor-pointer mb-1" />}
+  {m.content && <p>{m.content}</p>}
+  {m.audio_url && <VoiceAudio src={m.audio_url} />}
+  {m.edited_at && <span className="text-[8px] opacity-60"> Edited</span>}
+</>)}
                 <p className="text-[8px] opacity-60 mt-1">{new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
               </div>
             </div>
