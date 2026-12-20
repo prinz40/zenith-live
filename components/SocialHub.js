@@ -485,7 +485,7 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
 <button onClick={() => handleHidePost(openMenu)} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">🚫 Hide</button>
 )}
 <button onClick={() => { setOpenMenu(null); showToast('Edit post coming soon'); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">✏️ Edit</button>
-<button onClick={() => { setReportTarget({ type: 'post', postId: openMenu }); setOpenMenu(null); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">⚠️ Report</button>
+<button onClick={() => { const id = openMenu; setOpenMenu(null); setTimeout(() => setReportTarget({ type: 'post', postId: id }), 50); }} className="w-full text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl">⚠️ Report</button>
 <button onClick={() => handleDelete(openMenu)} className="w-full text-left px-3 py-2.5 text-sm bg-red-100 dark:bg-red-900/30 text-red-600 rounded-xl">🗑️ Delete</button>
 <button onClick={() => setOpenMenu(null)} className="w-full text-center py-2 text-sm font-bold">Cancel</button>
 </div>
