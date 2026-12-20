@@ -7,6 +7,9 @@ export default function InboxHub({ currentUser, myProfile, users, selectedChatUs
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
   const [recording, setRecording] = useState(false);
+const [recordSecs, setRecordSecs] = useState(0);
+const recordTimerRef = useRef(null);
+const formatTime = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   const [sending, setSending] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [inboxMessage, setInboxMessage] = useState('');
@@ -149,16 +152,27 @@ export default function InboxHub({ currentUser, myProfile, users, selectedChatUs
           }
         };
         recorder.start();
-        mediaRecorderRef.current = recorder;
-        setRecording(true);
-        setInboxMessage('Recording... Tap Square to stop and send.');
+mediaRecorderRef.current = recorder;
+setRecording(true);
+setRecordSecs(0);
+if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+recordTimerRef.current = setInterval(() => {
+  setRecordSecs((prev) => {
+    const n = prev + 1;
+    setInboxMessage(`Recording... ${formatTime(n)} - Tap Square to stop and send.`);
+    return n;
+  });
+}, 1000);
+setInboxMessage('Recording... 0:00 - Tap Square to stop and send.');
       } catch (err) {
         setInboxMessage(err.message || 'Microphone permission denied. Allow Mic in browser settings and try again.');
       }
     } else {
       mediaRecorderRef.current?.stop();
-      setRecording(false);
-      setInboxMessage('');
+if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+setRecordSecs(0);
+setRecording(false);
+setInboxMessage('');
     }
   };
 
