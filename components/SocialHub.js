@@ -647,7 +647,7 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
 <p className="text-sm font-bold">Why are you reporting this {reportTarget.type === 'post' ? 'post' : 'comment'}?</p>
 <p className="text-xs text-gray-500">If someone is in immediate danger, get help before reporting. Don't wait.</p>
 {REPORT_REASONS.map((r) => (
-<button key={r} onClick={() => { if (reportTarget.type === 'post') { handleHidePost(reportTarget.postId); } else if (reportTarget.item) { handleHideComment(reportTarget.item.id); } setReportTarget(null); showToast('Thanks. We have received your report.'); }} className="w-full flex justify-between items-center text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl"><span>{r}</span><span>›</span></button>
+<button key={r} onClick={() => { setReportTarget(null); showToast('Thanks. We have received your report.'); }} className="w-full flex justify-between items-center text-left px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-800 rounded-xl"><span>{r}</span><span>›</span></button>
 ))}
 <button onClick={() => setReportTarget(null)} className="w-full text-center py-2 text-sm font-bold">Cancel</button>
 </div>
