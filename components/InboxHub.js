@@ -335,22 +335,26 @@ const endCall = async () => {
 useEffect(() => {
   if (!currentUser?.id) return;
   const ch = getCallChannel(currentUser.id);
-  ch.on('broadcast', { event: 'call-signal' }, async ({ payload }) => {
+  const onSignal = async (msg) => {
+    const payload = msg.payload;
     if (payload.from === currentUser.id) return;
     if (payload.kind === 'offer') {
       setIncomingCall({ from: payload.from, fromName: payload.fromName, type: payload.type, sdp: payload.sdp });
-      setCallType(payload.type); setCallStatus('ringing');
+      setCallType(payload.type);
+      setCallStatus('ringing');
     }
     if (payload.kind === 'answer' && peerRef.current) {
       await peerRef.current.setRemoteDescription(new RTCSessionDescription(payload.sdp));
       setCallStatus('in-call');
     }
     if (payload.kind === 'candidate' && peerRef.current) {
-      try { await peerRef.current.addIceCandidate(new RTCIceCandidate(payload.candidate)); } catch(e){}
+      try { await peerRef.current.addIceCandidate(new RTCIceCandidate(payload.candidate)); } catch (e) {}
     }
-    if (payload.kind === 'end') { endCall();
-  });
-  ch.subscribe(); callChannelRef.current = ch;
+    if (payload.kind === 'end') { endCall(); }
+  };
+  ch.on('broadcast', { event: 'call-signal' }, onSignal);
+  ch.subscribe();
+  callChannelRef.current = ch;
   return () => { supabase.removeChannel(ch); };
 }, [currentUser?.id]);
 
