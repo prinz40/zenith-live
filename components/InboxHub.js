@@ -71,7 +71,7 @@ const callChannelRef = useRef(null);
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [currentUser, selectedChatUser]);
+  }, [currentUser?.id, selectedChatUser?.id]);
 
   const fetchMessages = async () => {
     const { data, error } = await supabase
@@ -289,17 +289,19 @@ const getCallChannel = (userId) => supabase.channel(`zenith-call-${userId}`, { c
 const createPeer = (targetId, type) => {
   const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
   pc.onicecandidate = (e) => {
-    if (e.candidate) getCallChannel(targetId).subscribe((s) => { if (s === 'SUBSCRIBED') getCallChannel(targetId).send({ type: 'broadcast', event: 'call-signal', payload: { from: currentUser.id, fromName: currentUser.full_name, type, kind: 'candidate', candidate: e.candidate } }); });
-  };
+  if (e.candidate) sendSignal(targetId, { from: currentUser.id, fromName: currentUser.full_name, kind: 'candidate', candidate: e.candidate });
+};
   pc.ontrack = (e) => { if (remoteVideoRef.current) remoteVideoRef.current.srcObject = e.streams[0]; };
   return pc;
 };
-
 const sendSignal = async (targetId, payload) => {
   const ch = getCallChannel(targetId);
-  await new Promise((res) => ch.subscribe((s) => { if (s === 'SUBSCRIBED') res(); }));
-  await ch.send({ type: 'broadcast', event: 'call-signal', payload });
-  supabase.removeChannel(ch);
+  await ch.subscribe((s) => {
+    if (s === 'SUBSCRIBED') {
+      ch.send({ type: 'broadcast', event: 'call-signal', payload });
+      setTimeout(() => supabase.removeChannel(ch), 1500);
+    }
+  });
 };
 
 const startCall = async (type) => {
