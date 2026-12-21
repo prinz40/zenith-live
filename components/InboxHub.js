@@ -89,7 +89,7 @@ const callChannelRef = useRef(null);
     data.filter((m) => !(Array.isArray(m.deleted_for) ? m.deleted_for : []).includes(currentUser.id))
   );
     }
-    
+  };    
 
   // FREE TIER: Text Chat is FREE for everyone. No VIP check.
   const sendText = async (e) => {
