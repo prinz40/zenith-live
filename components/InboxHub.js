@@ -515,8 +515,8 @@ return (
         <button type="submit" disabled={sending || isBlocked} className="zenith-gold px-4 rounded-xl text-xs font-extrabold flex items-center gap-1 disabled:opacity-40">
           {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
         </button>
-      </form>
-      <p className="text-[10px] text-slate-500 text-center">FREE: Chat + Pictures + Voice Notes. VIP only for Voice / Video Calls. Tap a player in Play Lounge → Chat Privately.</p>
-    </div>
-);
-    }
+        </form>
+  <p className="text-center text-[11px] text-slate-500 pt-1">FREE: Chat + Pictures + Voice Notes</p>
+  </div>
+  );
+}
