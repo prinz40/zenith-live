@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
-import { MessageCircle, Send, Mic, Square, ArrowLeft, Crown, ShieldCheck, Phone, Video, PhoneOff, MicOff, Volume2, Pause, Play, Sparkles, SwitchCamera } from 'lucide-react';
+import { MessageCircle, Send, Mic, Square, ArrowLeft, Crown, ShieldCheck, Phone, Video, PhoneOff, MicOff, Volume2, Pause, Play, Sparkles, SwitchCamera, Loader2, Image as ImageIcon } from 'lucide-react';
 export default function InboxHub({ currentUser, myProfile, users, selectedChatUser, setSelectedChatUser, requireVip }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
@@ -84,8 +84,12 @@ const callChannelRef = useRef(null);
       setInboxMessage('Could not load messages. Check RLS for messages table: ' + error.message);
       return;
     }
-    if (data) setMessages(data.filter(m => !(m.deleted_for || []).includes(currentUser.id)));
-  };
+    if (data) {
+  setMessages(
+    data.filter((m) => !(Array.isArray(m.deleted_for) ? m.deleted_for : []).includes(currentUser.id))
+  );
+    }
+    
 
   // FREE TIER: Text Chat is FREE for everyone. No VIP check.
   const sendText = async (e) => {
@@ -299,13 +303,16 @@ const createPeer = (targetId, type) => {
 };
 const sendSignal = async (targetId, payload) => {
   const ch = getCallChannel(targetId);
-  await ch.subscribe((s) => {
+  ch.subscribe((s) => {
     if (s === 'SUBSCRIBED') {
       ch.send({ type: 'broadcast', event: 'call-signal', payload });
-      setTimeout(() => supabase.removeChannel(ch), 1500);
+      if (targetId !== currentUser?.id) {
+        setTimeout(() => supabase.removeChannel(ch), 1500);
+      }
     }
   });
 };
+
 
 const startCall = async (type) => {
   if (!selectedChatUser) return;
