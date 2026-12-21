@@ -348,7 +348,7 @@ useEffect(() => {
     if (payload.kind === 'candidate' && peerRef.current) {
       try { await peerRef.current.addIceCandidate(new RTCIceCandidate(payload.candidate)); } catch(e){}
     }
-    if (payload.kind === 'end') { endCall(); }
+    if (payload.kind === 'end') { endCall();
   });
   ch.subscribe(); callChannelRef.current = ch;
   return () => { supabase.removeChannel(ch); };
