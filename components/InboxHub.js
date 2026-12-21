@@ -1,8 +1,7 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
-import { MessageCircle, Send, Mic, Square, ArrowLeft, Crown, ShieldCheck, Loader2, Image as ImageIcon, X } from 'lucide-react';
-
+import { MessageCircle, Send, Mic, Square, ArrowLeft, Crown, ShieldCheck, Phone, Video, PhoneOff, MicOff, Volume2, Pause, Play, Sparkles, SwitchCamera } from 'lucide-react';
 export default function InboxHub({ currentUser, myProfile, users, selectedChatUser, setSelectedChatUser, requireVip }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
@@ -29,6 +28,19 @@ const [showForward, setShowForward] = useState(false);
 const [showDeleteChoice, setShowDeleteChoice] = useState(false);
   const otherUsers = (users || []).filter(u => u.id !== currentUser?.id);
   // Auto-scroll to latest message
+  // --- ZENITH Calls: Voice + Video, WebRTC ---
+const [callType, setCallType] = useState(null); // 'voice' | 'video' | null
+const [callStatus, setCallStatus] = useState('idle'); // idle | calling | ringing | in-call
+const [incomingCall, setIncomingCall] = useState(null);
+const [isMuted, setIsMuted] = useState(false);
+const [isCameraOff, setIsCameraOff] = useState(false);
+const [isPaused, setIsPaused] = useState(false);
+const [beautyFilter, setBeautyFilter] = useState('none');
+const localStreamRef = useRef(null);
+const remoteVideoRef = useRef(null);
+const localVideoRef = useRef(null);
+const peerRef = useRef(null);
+const callChannelRef = useRef(null);
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages]);
@@ -271,14 +283,152 @@ const VoiceAudio = ({ src }) => {
     </div>
   );
 };
-  return (
+// --- ZENITH Calls Engine: WebRTC + Supabase Signaling ---
+const getCallChannel = (userId) => supabase.channel(`zenith-call-${userId}`, { config: { broadcast: { self: false } } });
+
+const createPeer = (targetId, type) => {
+  const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+  pc.onicecandidate = (e) => {
+    if (e.candidate) getCallChannel(targetId).subscribe((s) => { if (s === 'SUBSCRIBED') getCallChannel(targetId).send({ type: 'broadcast', event: 'call-signal', payload: { from: currentUser.id, fromName: currentUser.full_name, type, kind: 'candidate', candidate: e.candidate } }); });
+  };
+  pc.ontrack = (e) => { if (remoteVideoRef.current) remoteVideoRef.current.srcObject = e.streams[0]; };
+  return pc;
+};
+
+const sendSignal = async (targetId, payload) => {
+  const ch = getCallChannel(targetId);
+  await new Promise((res) => ch.subscribe((s) => { if (s === 'SUBSCRIBED') res(); }));
+  await ch.send({ type: 'broadcast', event: 'call-signal', payload });
+  supabase.removeChannel(ch);
+};
+
+const startCall = async (type) => {
+  if (!selectedChatUser) return;
+  try {
+    setCallType(type); setCallStatus('calling');
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' });
+    localStreamRef.current = stream;
+    if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+    const pc = createPeer(selectedChatUser.id, type);
+    peerRef.current = pc;
+    stream.getTracks().forEach(t => pc.addTrack(t, stream));
+    const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+    await sendSignal(selectedChatUser.id, { from: currentUser.id, fromName: currentUser.full_name, type, kind: 'offer', sdp: offer });
+  } catch (err) { alert('Call failed: Allow Mic/Camera permission. ' + err.message); setCallStatus('idle'); setCallType(null); }
+};
+
+const endCall = async () => {
+  if (peerRef.current) peerRef.current.close(); peerRef.current = null;
+  if (localStreamRef.current) localStreamRef.current.getTracks().forEach(t => t.stop()); localStreamRef.current = null;
+  if (incomingCall) await sendSignal(incomingCall.from, { from: currentUser.id, type: incomingCall.type, kind: 'end' });
+  else if (selectedChatUser) await sendSignal(selectedChatUser.id, { from: currentUser.id, type: callType, kind: 'end' });
+  setCallType(null); setCallStatus('idle'); setIncomingCall(null); setIsMuted(false); setIsCameraOff(false); setIsPaused(false);
+};
+
+// Listen for incoming calls + answers
+useEffect(() => {
+  if (!currentUser?.id) return;
+  const ch = getCallChannel(currentUser.id);
+  ch.on('broadcast', { event: 'call-signal' }, async ({ payload }) => {
+    if (payload.from === currentUser.id) return;
+    if (payload.kind === 'offer') {
+      setIncomingCall({ from: payload.from, fromName: payload.fromName, type: payload.type, sdp: payload.sdp });
+      setCallType(payload.type); setCallStatus('ringing');
+    }
+    if (payload.kind === 'answer' && peerRef.current) {
+      await peerRef.current.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+      setCallStatus('in-call');
+    }
+    if (payload.kind === 'candidate' && peerRef.current) {
+      try { await peerRef.current.addIceCandidate(new RTCIceCandidate(payload.candidate)); } catch(e){}
+    }
+    if (payload.kind === 'end') { endCall(); }
+  });
+  ch.subscribe(); callChannelRef.current = ch;
+  return () => { supabase.removeChannel(ch); };
+}, [currentUser?.id]);
+
+const answerCall = async () => {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: incomingCall.type === 'video' });
+    localStreamRef.current = stream;
+    if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+    const pc = createPeer(incomingCall.from, incomingCall.type);
+    peerRef.current = pc;
+    stream.getTracks().forEach(t => pc.addTrack(t, stream));
+    await pc.setRemoteDescription(new RTCSessionDescription(incomingCall.sdp));
+    const answer = await pc.createAnswer(); await pc.setLocalDescription(answer);
+    await sendSignal(incomingCall.from, { from: currentUser.id, type: incomingCall.type, kind: 'answer', sdp: answer });
+    setCallStatus('in-call'); setIncomingCall(null);
+  } catch (err) { alert('Cannot answer: Allow Mic/Camera. ' + err.message); setIncomingCall(null); setCallStatus('idle'); }
+};
+
+const toggleMute = () => { if (!localStreamRef.current) return; const v = !isMuted; localStreamRef.current.getAudioTracks().forEach(t => t.enabled = !v); setIsMuted(v); };
+const toggleCamera = () => { if (!localStreamRef.current) return; const v = !isCameraOff; localStreamRef.current.getVideoTracks().forEach(t => t.enabled = !v); setIsCameraOff(v); };
+const togglePause = () => { if (!localStreamRef.current) return; const v = !isPaused; localStreamRef.current.getTracks().forEach(t => t.enabled = !v); setIsPaused(v); setIsMuted(v); };
+return (
     <div className="space-y-3">
+  {/* --- ZENITH Incoming Call --- */}
+{incomingCall && callStatus === 'ringing' && (
+  <div className="fixed inset-0 z-[100] bg-black/90 flex flex-col items-center justify-center gap-4 p-6 text-center">
+    <div className="w-20 h-20 rounded-full bg-amber-500 flex items-center justify-center text-3xl font-bold text-black">{(incomingCall.fromName || '?')[0]}</div>
+    <h2 className="text-white text-xl font-bold">{incomingCall.fromName}</h2>
+    <p className="text-amber-300">{incomingCall.type === 'video' ? 'Incoming Video Call...' : 'Incoming Voice Call...'}</p>
+    <div className="flex gap-4 mt-4">
+      <button onClick={() => { setIncomingCall(null); setCallStatus('idle'); setCallType(null); }} className="w-16 h-16 rounded-full bg-red-500 flex items-center justify-center"><PhoneOff className="w-7 h-7 text-white" /></button>
+      <button onClick={answerCall} className="w-16 h-16 rounded-full bg-emerald-500 flex items-center justify-center animate-pulse">{incomingCall.type === 'video' ? <Video className="w-7 h-7 text-white" /> : <Phone className="w-7 h-7 text-white" />}</button>
+    </div>
+  </div>
+)}
+
+{/* --- ZENITH Active Call --- */}
+{callStatus !== 'idle' && callStatus !== 'ringing' && (
+  <div className="fixed inset-0 z-[100] bg-black flex flex-col">
+    <div className="flex items-center justify-between p-4 text-white">
+      <span className="font-bold">{selectedChatUser?.full_name || incomingCall?.fromName || 'Call'}</span>
+      <span className="text-amber-300 text-sm">{callStatus === 'calling' ? 'Calling...' : isPaused ? 'Paused ⏸️' : 'In Call • ' + (callType === 'video' ? 'Video' : 'Voice')}</span>
+    </div>
+    <div className="flex-1 relative bg-slate-900 flex items-center justify-center overflow-hidden">
+      <video ref={remoteVideoRef} autoPlay playsInline className="w-full h-full object-cover" />
+      {callStatus === 'calling' && <div className="absolute text-white text-lg animate-pulse">Ringing...</div>}
+      {callType === 'video' && (
+        <video ref={localVideoRef} autoPlay playsInline muted className="absolute bottom-4 right-4 w-32 h-44 object-cover rounded-2xl border-2 border-amber-500 shadow-2xl"
+          style={{ filter: beautyFilter === 'smooth' ? 'brightness(1.15) contrast(0.92) saturate(1.15)' : beautyFilter === 'bright' ? 'brightness(1.35) contrast(1.05)' : beautyFilter === 'warm' ? 'sepia(0.25) brightness(1.1)' : beautyFilter === 'cool' ? 'hue-rotate(15deg) brightness(1.1)' : beautyFilter === 'bw' ? 'grayscale(1) contrast(1.1)' : 'none' }} />
+      )}
+      {isCameraOff && callType === 'video' && <div className="absolute bottom-4 right-4 w-32 h-44 bg-slate-800 rounded-2xl flex items-center justify-center text-white text-xs">Camera Off</div>}
+    </div>
+    {/* Controls */}
+    <div className="p-4 bg-slate-950/90 flex flex-col gap-3">
+      {callType === 'video' && (
+        <div className="flex gap-2 justify-center">
+          {['none','smooth','bright','warm','cool','bw'].map(f => (
+            <button key={f} onClick={() => setBeautyFilter(f)} className={`px-3 py-1 rounded-full text-xs capitalize ${beautyFilter === f ? 'bg-amber-500 text-black font-bold' : 'bg-white/10 text-white'}`}>{f === 'bw' ? 'B&W' : f}</button>
+          ))}
+        </div>
+      )}
+      <div className="flex items-center justify-center gap-3">
+        <button onClick={toggleMute} className={`w-12 h-12 rounded-full flex items-center justify-center ${isMuted ? 'bg-red-500 text-white' : 'bg-white/15 text-white'}`}>{isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}</button>
+        {callType === 'video' && <button onClick={toggleCamera} className={`w-12 h-12 rounded-full flex items-center justify-center ${isCameraOff ? 'bg-red-500 text-white' : 'bg-white/15 text-white'}`}><Video className="w-5 h-5" /></button>}
+        <button onClick={togglePause} className={`w-12 h-12 rounded-full flex items-center justify-center ${isPaused ? 'bg-amber-500 text-black' : 'bg-white/15 text-white'}`}>{isPaused ? <Play className="w-5 h-5" /> : <Pause className="w-5 h-5" />}</button>
+        <button onClick={() => alert('Speaker: Use phone volume / speaker button')} className="w-12 h-12 rounded-full bg-white/15 text-white flex items-center justify-center"><Volume2 className="w-5 h-5" /></button>
+        <button onClick={endCall} className="w-14 h-14 rounded-full bg-red-600 flex items-center justify-center"><PhoneOff className="w-6 h-6 text-white" /></button>
+      </div>
+      <p className="text-center text-[11px] text-white/50 flex items-center justify-center gap-1"><Sparkles className="w-3 h-3 text-amber-400" /> ZENITH Beautifier: {beautyFilter} • Pause freezes + mutes you</p>
+    </div>
+  </div>
+)}
       <div className="flex items-center gap-2 border-b border-amber-500/20 pb-2">
         <button onClick={() => setSelectedChatUser(null)} className="p-1.5 rounded-xl bg-slate-900"><ArrowLeft className="w-4 h-4" /></button>
         <div className="flex-1">
           <h3 className="font-bold text-sm flex items-center gap-1">{selectedChatUser.full_name} {selectedChatUser.is_verified && <ShieldCheck className="w-3.5 h-3.5 text-sky-400" />}</h3>
           <p className="text-[10px] text-emerald-400">● {selectedChatUser.country} • {selectedChatUser.age} yrs • FREE CHAT</p>
         </div>
+    {/* --- ZENITH Call Pill --- */}
+<div className="flex items-center gap-1 bg-slate-900/80 border border-amber-500/30 rounded-full p-1 shadow-lg shadow-amber-500/10">
+  <button onClick={() => startCall('voice')} title="Voice Call" className="p-2 rounded-full bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/40"> <Phone className="w-4 h-4" /> </button>
+  <div className="w-px h-5 bg-amber-500/30" />
+  <button onClick={() => startCall('video')} title="Video Call" className="p-2 rounded-full bg-amber-500/20 text-amber-300 hover:bg-amber-500/40"> <Video className="w-4 h-4" /> </button>
+</div>
         <button onClick={() => isBlocked ? setIsBlocked(false) : handleBlock()} className="text-[10px] bg-rose-600/20 text-rose-300 border border-rose-500/30 px-2 py-1 rounded-lg font-bold">
           {isBlocked ? 'Unblock' : 'Block'}
         </button>
