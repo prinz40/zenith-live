@@ -518,5 +518,6 @@ return (
       </form>
       <p className="text-[10px] text-slate-500 text-center">FREE: Chat + Pictures + Voice Notes. VIP only for Voice / Video Calls. Tap a player in Play Lounge → Chat Privately.</p>
     </div>
+</div>
 );
     }
