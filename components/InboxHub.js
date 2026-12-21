@@ -286,7 +286,6 @@ const VoiceAudio = ({ src }) => {
     </div>
   );
 };
-};
 // --- ZENITH Calls Engine: WebRTC + Supabase Signaling ---
 const getCallChannel = (userId) => supabase.channel(`zenith-call-${userId}`, { config: { broadcast: { self: false } } });
 
