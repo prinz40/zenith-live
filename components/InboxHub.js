@@ -267,21 +267,25 @@ const doForward = async (targetUser) => {
 const VoiceAudio = ({ src }) => {
   const [dur, setDur] = useState(0);
   const audioRef = useRef(null);
+  const fixedRef = useRef(false);
+
   const fixDur = (e) => {
+    if (fixedRef.current) return;
     const d = e.target.duration;
-    if (d === Infinity) {
-      e.target.currentTime = 10000000;
-    } else if (isFinite(d) && d > 0) {
+    if (isFinite(d) && d > 0) {
+      fixedRef.current = true;
       setDur(d);
-      if (e.target.currentTime > 0) e.target.currentTime = 0;
     }
+    // If Infinity, do NOTHING. Just let it play. No seeking.
   };
+
   return (
     <div className="flex items-center gap-2">
-      <audio ref={audioRef} src={src} preload="metadata" controls className="h-8 w-44 mt-1" onLoadedMetadata={fixDur} onDurationChange={fixDur} />
+      <audio ref={audioRef} src={src} preload="metadata" controls className="h-8 w-44 mt-1" onLoadedMetadata={fixDur} />
       <span className="text-[10px] opacity-70">{formatTime(Math.round(dur))}</span>
     </div>
   );
+};
 };
 // --- ZENITH Calls Engine: WebRTC + Supabase Signaling ---
 const getCallChannel = (userId) => supabase.channel(`zenith-call-${userId}`, { config: { broadcast: { self: false } } });
