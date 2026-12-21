@@ -206,7 +206,7 @@ setInboxMessage('');
   }
 
   if (!selectedChatUser) {
-    const otherUsers = users.filter((u) => u.id !== currentUser.id);
+    const otherUsers = (users || []).filter(u => u.id !== currentUser?.id);
     return (
       <div className="space-y-3">
         <h2 className="font-bold text-base flex items-center gap-2 text-amber-400"><MessageCircle className="w-5 h-5" /> Direct Messages & Voice Notes</h2>
