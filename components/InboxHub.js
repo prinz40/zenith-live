@@ -2,6 +2,30 @@
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { MessageCircle, Send, Mic, Square, ArrowLeft, Crown, ShieldCheck, Phone, Video, PhoneOff, MicOff, Volume2, Pause, Play, Sparkles, SwitchCamera, Loader2, Image as ImageIcon } from 'lucide-react';
+const formatAudioTime = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+const VoiceAudio = ({ src }) => {
+  const [dur, setDur] = useState(0);
+  const audioRef = useRef(null);
+  const fixedRef = useRef(false);
+
+  const fixDur = (e) => {
+    if (fixedRef.current) return;
+    const d = e.target.duration;
+    if (isFinite(d) && d > 0) {
+      fixedRef.current = true;
+      setDur(d);
+    }
+  };
+
+  return (
+    <div className="flex items-center gap-2">
+      <audio ref={audioRef} src={src} preload="none" controls className="h-8 w-44 mt-1" onLoadedMetadata={fixDur} />
+      {dur > 0 && <span className="text-[10px] opacity-70">{formatAudioTime(Math.round(dur))}</span>}
+    </div>
+  );
+};
+
 export default function InboxHub({ currentUser, myProfile, users, selectedChatUser, setSelectedChatUser, requireVip }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
@@ -268,28 +292,6 @@ const doForward = async (targetUser) => {
   });
   setShowForward(false); closeMsgMenu();
 };
-const VoiceAudio = ({ src }) => {
-  const [dur, setDur] = useState(0);
-  const audioRef = useRef(null);
-  const fixedRef = useRef(false);
-
-  const fixDur = (e) => {
-    if (fixedRef.current) return;
-    const d = e.target.duration;
-    if (isFinite(d) && d > 0) {
-      fixedRef.current = true;
-      setDur(d);
-    }
-    // If Infinity, do NOTHING. Just let it play. No seeking.
-  };
-
-  return (
-    <div className="flex items-center gap-2">
-      <audio ref={audioRef} src={src} preload="metadata" controls className="h-8 w-44 mt-1" onLoadedMetadata={fixDur} />
-      <span className="text-[10px] opacity-70">{formatTime(Math.round(dur))}</span>
-    </div>
-  );
-};
 // --- ZENITH Calls Engine: WebRTC + Supabase Signaling ---
 const getCallChannel = (userId) => supabase.channel(`zenith-call-${userId}`, { config: { broadcast: { self: false } } });
 
@@ -452,7 +454,8 @@ return (
 
       {inboxMessage && <div className="bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-3 rounded-xl">{inboxMessage}</div>}
 
-      <div ref={scrollRef} className="h-[calc(100dvh-210px)] overflow-y-auto space-y-2 p-2 bg-[#0a0a14] rounded-2xl border border-slate-800">
+      <div ref={scrollRef} className="h-[62vh] overflow-y-auto space-y-2 p-2 bg-[#0a0a14] rounded-2xl border border-slate-800">
+        
         {showMsgMenu && selectedMsg && (
 <div className="fixed inset-0 z-50 bg-black/70 flex items-end justify-center" onClick={closeMsgMenu}>
 <div className="bg-slate-900 w-full max-w-md rounded-t-2xl p-4 space-y-2" onClick={(e)=>e.stopPropagation()}>
