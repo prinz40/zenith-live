@@ -69,51 +69,46 @@ const callChannelRef = useRef(null);
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages]);
 
-  useEffect(() => {
+    useEffect(() => {
     if (!currentUser || !selectedChatUser) return;
     setMessages([]);
     setInboxMessage('');
     setPreviewImage(null);
     fetchMessages();
 
-    // Unique channel per conversation - prevents duplicates / wrong person messages
-    const channelName = `zenith-chat-${[currentUser.id, selectedChatUser.id].sort().join('-')}`;
-    const channel = supabase
-      .channel(channelName)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
-        const m = payload.new;
-        if (
-          (m.sender_id === currentUser.id && m.receiver_id === selectedChatUser.id) ||
-          (m.sender_id === selectedChatUser.id && m.receiver_id === currentUser.id)
-        ) {
-          setMessages((prev) => {
-            if (prev.some(p => p.id === m.id)) return prev; // Prevent duplicate
-            return [...prev, m];
-          });
-        }
-      })
-      .subscribe();
+    const interval = setInterval(() => {
+      fetchMessages();
+    }, 3500);
 
-    return () => { supabase.removeChannel(channel); };
+    return () => clearInterval(interval);
   }, [currentUser?.id, selectedChatUser?.id]);
 
   const fetchMessages = async () => {
-    const { data, error } = await supabase
-      .from('messages')
-      .select('*')
-      .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${selectedChatUser.id}),and(sender_id.eq.${selectedChatUser.id},receiver_id.eq.${currentUser.id})`)
-      .order('created_at', { ascending: true })
-      .limit(100);
-    if (error) {
-      setInboxMessage('Could not load messages. Check RLS for messages table: ' + error.message);
-      return;
+    try {
+      const { data, error } = await supabase
+        .from('messages')
+        .select('id, sender_id, receiver_id, sender_name, content, image_url, audio_url, is_deleted, deleted_for, created_at')
+        .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${selectedChatUser.id}),and(sender_id.eq.${selectedChatUser.id},receiver_id.eq.${currentUser.id})`)
+        .order('created_at', { ascending: true })
+        .limit(50);
+      if (error) {
+        setInboxMessage('Could not load messages: ' + error.message);
+        return;
+      }
+      if (data) {
+        const clean = data
+          .filter((m) => !(Array.isArray(m.deleted_for) ? m.deleted_for : []).includes(currentUser.id))
+          .map((m) => ({
+            ...m,
+            image_url: m.image_url && m.image_url.length > 500000 ? null : m.image_url,
+            audio_url: m.audio_url && m.audio_url.length > 500000 ? null : m.audio_url,
+          }));
+        setMessages(clean);
+      }
+    } catch (err) {
+      setInboxMessage('Chat error: ' + err.message);
     }
-    if (data) {
-  setMessages(
-    data.filter((m) => !(Array.isArray(m.deleted_for) ? m.deleted_for : []).includes(currentUser.id))
-  );
-    }
-  };    
+  };
 
   // FREE TIER: Text Chat is FREE for everyone. No VIP check.
   const sendText = async (e) => {
@@ -384,30 +379,6 @@ const answerCall = async () => {
 const toggleMute = () => { if (!localStreamRef.current) return; const v = !isMuted; localStreamRef.current.getAudioTracks().forEach(t => t.enabled = !v); setIsMuted(v); };
 const toggleCamera = () => { if (!localStreamRef.current) return; const v = !isCameraOff; localStreamRef.current.getVideoTracks().forEach(t => t.enabled = !v); setIsCameraOff(v); };
 const togglePause = () => { if (!localStreamRef.current) return; const v = !isPaused; localStreamRef.current.getTracks().forEach(t => t.enabled = !v); setIsPaused(v); setIsMuted(v); };
-  if (selectedChatUser) {
-    return (
-      <div className="space-y-3 p-3 bg-[#0a0a14] rounded-2xl border border-amber-500/30">
-        <div className="flex items-center gap-2 border-b border-slate-800 pb-2">
-          <button onClick={() => setSelectedChatUser(null)} className="p-2 rounded-xl bg-slate-900 text-white">
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div>
-            <h3 className="font-bold text-white text-sm">{selectedChatUser.full_name}</h3>
-            <p className="text-[10px] text-emerald-400">Safe Diagnostic Mode • {messages.length} msgs</p>
-          </div>
-        </div>
-        {inboxMessage && <p className="text-xs text-amber-300">{inboxMessage}</p>}
-        <div className="h-[55vh] overflow-y-auto space-y-2 p-2 bg-slate-950 rounded-xl">
-          {messages.map((m, i) => (
-            <div key={m.id || i} className="p-2 rounded-lg bg-slate-900 text-xs text-white">
-              {m.content || (m.audio_url ? '[Audio]' : m.image_url ? '' : '[Message]')}
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-}
-
 return (
     <div className="space-y-3">
   {/* --- ZENITH Incoming Call --- */}
