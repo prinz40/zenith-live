@@ -275,6 +275,7 @@ const doForward = async (targetUser) => {
   });
   setShowForward(false); closeMsgMenu();
 };
+return (
     <div className="space-y-3">
   
       <div className="flex items-center gap-2 border-b border-amber-500/20 pb-2">
