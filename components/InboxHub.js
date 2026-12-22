@@ -384,6 +384,30 @@ const answerCall = async () => {
 const toggleMute = () => { if (!localStreamRef.current) return; const v = !isMuted; localStreamRef.current.getAudioTracks().forEach(t => t.enabled = !v); setIsMuted(v); };
 const toggleCamera = () => { if (!localStreamRef.current) return; const v = !isCameraOff; localStreamRef.current.getVideoTracks().forEach(t => t.enabled = !v); setIsCameraOff(v); };
 const togglePause = () => { if (!localStreamRef.current) return; const v = !isPaused; localStreamRef.current.getTracks().forEach(t => t.enabled = !v); setIsPaused(v); setIsMuted(v); };
+  if (selectedChatUser) {
+    return (
+      <div className="space-y-3 p-3 bg-[#0a0a14] rounded-2xl border border-amber-500/30">
+        <div className="flex items-center gap-2 border-b border-slate-800 pb-2">
+          <button onClick={() => setSelectedChatUser(null)} className="p-2 rounded-xl bg-slate-900 text-white">
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <div>
+            <h3 className="font-bold text-white text-sm">{selectedChatUser.full_name}</h3>
+            <p className="text-[10px] text-emerald-400">Safe Diagnostic Mode • {messages.length} msgs</p>
+          </div>
+        </div>
+        {inboxMessage && <p className="text-xs text-amber-300">{inboxMessage}</p>}
+        <div className="h-[55vh] overflow-y-auto space-y-2 p-2 bg-slate-950 rounded-xl">
+          {messages.map((m, i) => (
+            <div key={m.id || i} className="p-2 rounded-lg bg-slate-900 text-xs text-white">
+              {m.content || (m.audio_url ? '[Audio]' : m.image_url ? '' : '[Message]')}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+}
+
 return (
     <div className="space-y-3">
   {/* --- ZENITH Incoming Call --- */}
