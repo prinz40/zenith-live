@@ -23,6 +23,8 @@ export default function ProfileHub({ currentUser, myProfile, setMyProfile, refre
   const [showAvatarZoom, setShowAvatarZoom] = useState(false);
   const [myPosts, setMyPosts] = useState([]);
   const [myLikes, setMyLikes] = useState(0);
+    const [followersCount, setFollowersCount] = useState(0);
+  const [followingCount, setFollowingCount] = useState(0);
   const [activeProfileTab, setActiveProfileTab] = useState('posts');
   const [showPassword, setShowPassword] = useState(false);
   // V2 NEW - FACE ONLY + SETTINGS + NOTIFICATIONS
@@ -66,6 +68,12 @@ export default function ProfileHub({ currentUser, myProfile, setMyProfile, refre
     const { data } = await supabase.from('posts').select('*').eq('user_id', currentUser.id).order('created_at', { ascending: false }).limit(30);
     setMyPosts(data || []);
     setMyLikes((data || []).reduce((s, p) => s + (p.likes_count || 0), 0));
+        const [f1, f2] = await Promise.all([
+      supabase.from('follows').select('id', { count: 'exact', head: true }).eq('following_id', currentUser.id),
+      supabase.from('follows').select('id', { count: 'exact', head: true }).eq('follower_id', currentUser.id)
+    ]);
+    setFollowersCount(f1.count || 0);
+    setFollowingCount(f2.count || 0);
   };
 
   const handleAuth = async (e) => {
@@ -246,6 +254,8 @@ export default function ProfileHub({ currentUser, myProfile, setMyProfile, refre
           <p className="text-xs text-slate-400 flex items-center justify-center gap-1"><MapPin className="w-3 h-3 text-amber-400" /> {myProfile?.country} • <Calendar className="w-3 h-3" /> {myProfile?.age} yrs • {myProfile?.is_vip ? '👑 ROYAL VIP' : 'Free Member'}</p>
           <p className="text-xs text-slate-300 whitespace-pre-wrap">{myProfile?.bio || 'No bio yet. Tap Edit to add your vibe!'}</p>
           <div className="flex justify-center gap-2 flex-wrap">
+                    <span className="bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1"><User className="w-3 h-3 text-emerald-400" />{followersCount} Followers</span>
+            <span className="bg-sky-500/10 border border-sky-500/30 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1"><User className="w-3 h-3 text-sky-400" />{followingCount} Following</span>
             <span className="bg-amber-500/10 border border-amber-500/30 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1"><Coins className="w-3 h-3 text-amber-400" /> {myProfile?.coins ?? 0} Coins</span>
             <span className="bg-rose-500/10 border border-rose-500/30 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1"><Heart className="w-3 h-3 text-rose-400" /> {myLikes} Likes</span>
             <span className="bg-purple-500/10 border border-purple-500/30 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1"><ImageIcon className="w-3 h-3 text-purple-400" /> {myPosts.length} Posts</span>
