@@ -2,8 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { Search, Bell, LogOut, Users, MessageCircle, Camera, Music, Plus, X, Heart, ThumbsUp, Share2, Copy, Flag, EyeOff, Edit3, Trash2, History, Reply, Sparkles } from 'lucide-react';
-
-export default function SocialHub() {
+export default function SocialHub({ onViewProfile }) {
   const [user, setUser] = useState(null);
   const [posts, setPosts] = useState([]);
   const [groups, setGroups] = useState([]);
@@ -464,8 +463,9 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
 {filteredPosts.filter((p) => !hiddenPosts.includes(p.id)).map((p) => (
               <div key={p.id} className="bg-white dark:bg-gray-900 p-4 rounded-xl space-y-3 relative">
                 <div className="flex justify-between items-start">
-                  <div><p className="font-bold text-sm">{p.author}</p><p className="text-xs text-gray-400">{new Date(p.created_at).toLocaleString()}</p></div>
-                  <button onClick={() => setOpenMenu(openMenu === p.id ? null : p.id)} className="text-xl leading-none px-2">•••</button>
+                  
+                        <div onClick={() => p.user_id && onViewProfile && onViewProfile(p.user_id, p.author)} className={p.user_id ? 'cursor-pointer group' : ''}><p className="font-bold text-sm group-hover:text-amber-400 transition flex items-center gap-1.5">{p.author}{p.user_id && <span className="text-[10px] font-semibold text-amber-400/80">• View Profile</span>}</p><p className="text-xs text-gray-400">{new Date(p.created_at).toLocaleString()}</p></div>
+  
                 </div>
 
                 {/* FACEBOOK MENU - REACTIONS, REPLY, LIKE, COPY, SHARE, HISTORY, HIDE, EDIT, REPORT, DELETE */}
