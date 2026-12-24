@@ -2,8 +2,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { MessageCircle, Send, Mic, Square, ArrowLeft, Crown, ShieldCheck, Phone, Video, PhoneOff, MicOff, Volume2, Pause, Play, Sparkles, SwitchCamera, Loader2, Image as ImageIcon } from 'lucide-react';
-const formatAudioTime = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-
+Pause, Play, Sparkles, SwitchCamera, Loader2, Image as ImageIcon, Trash2 } from 'lucide-react';
 const VoiceAudio = ({ src }) => {
   const [dur, setDur] = useState(0);
   const audioRef = useRef(null);
@@ -34,6 +33,9 @@ export default function InboxHub({ currentUser, myProfile, users, selectedChatUs
 const [recordSecs, setRecordSecs] = useState(0);
 const recordTimerRef = useRef(null);
 const formatTime = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    const [isPausedRec, setIsPausedRec] = useState(false);
+  const [pendingAudioBlob, setPendingAudioBlob] = useState(null);
+  const [pendingAudioUrl, setPendingAudioUrl] = useState(null);
   const [sending, setSending] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [inboxMessage, setInboxMessage] = useState('');
@@ -99,10 +101,37 @@ const [showDeleteChoice, setShowDeleteChoice] = useState(false);
   };
 
   // FREE TIER: Text Chat is FREE for everyone. No VIP check.
-  const sendText = async (e) => {
+    const sendText = async (e) => {
     e.preventDefault();
-    if (!text.trim() || !currentUser || !selectedChatUser || sending) return;
-    // VIP REMOVED - Chat is FREE
+    if (!currentUser || !selectedChatUser || sending) return;
+    if (pendingAudioBlob) {
+      setSending(true);
+      try {
+        const path = `voice/${currentUser.id}_${Date.now()}.webm`;
+        const { error: upErr } = await supabase.storage.from('zenith-media').upload(path, pendingAudioBlob);
+        if (upErr) throw new Error('Voice upload failed: ' + upErr.message);
+        const { data } = supabase.storage.from('zenith-media').getPublicUrl(path);
+        const senderName = myProfile?.full_name || currentUser.user_metadata?.full_name || 'Zenith Member';
+        const { error: msgError } = await supabase.from('messages').insert({
+          sender_id: currentUser.id,
+          receiver_id: selectedChatUser.id,
+          sender_name: senderName,
+          audio_url: data.publicUrl,
+          content: '🎤 Voice note'
+        });
+        if (msgError) throw new Error('Voice message could not be saved: ' + msgError.message);
+        if (pendingAudioUrl) URL.revokeObjectURL(pendingAudioUrl);
+        setPendingAudioBlob(null);
+        setPendingAudioUrl(null);
+        setInboxMessage('');
+      } catch (err) {
+        setInboxMessage(err.message);
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
+    if (!text.trim()) return;
     const msg = text.trim();
     setText('');
     setSending(true);
@@ -122,6 +151,7 @@ const [showDeleteChoice, setShowDeleteChoice] = useState(false);
       setSending(false);
     }
   };
+  
 
   // FREE TIER: Send Pictures is FREE for everyone. No VIP check.
   const handleImageUpload = async (e) => {
@@ -151,61 +181,82 @@ const [showDeleteChoice, setShowDeleteChoice] = useState(false);
       if (e.target) e.target.value = '';
     }
   };
-    const toggleRecordVoice = async () => {
+      const togglePauseRec = () => {
+    const rec = mediaRecorderRef.current;
+    if (!rec || !recording) return;
+    if (rec.state === 'recording') {
+      rec.pause();
+      setIsPausedRec(true);
+      if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+      setInboxMessage(`Paused at ${formatTime(recordSecs)} — Tap Play to resume or Square to review.`);
+    } else if (rec.state === 'paused') {
+      rec.resume();
+      setIsPausedRec(false);
+      recordTimerRef.current = setInterval(() => {
+        setRecordSecs((prev) => {
+          const n = prev + 1;
+          setInboxMessage(`Recording... ${formatTime(n)} — Tap Pause or Square to review.`);
+          return n;
+        });
+      }, 1000);
+      setInboxMessage(`Recording... ${formatTime(recordSecs)} — Tap Pause or Square to review.`);
+    }
+  };
+
+  const discardVoiceNote = () => {
+    if (pendingAudioUrl) URL.revokeObjectURL(pendingAudioUrl);
+    setPendingAudioBlob(null);
+    setPendingAudioUrl(null);
+    setInboxMessage('');
+  };
+
+  const toggleRecordVoice = async () => {
     if (!recording) {
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('Voice recording not supported on this browser. Please use Chrome.');
+        discardVoiceNote();
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         const recorder = new MediaRecorder(stream);
         chunksRef.current = [];
         recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
-        recorder.onstop = async () => {
-          try {
-            const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
-            if (blob.size === 0) { setInboxMessage('Voice note too short. Hold to record, then tap Stop.'); return; }
-            const path = `voice/${currentUser.id}_${Date.now()}.webm`;
-            const { error } = await supabase.storage.from('zenith-media').upload(path, blob);
-            if (error) throw new Error('Voice upload failed. Check Storage bucket zenith-media is public: ' + error.message);
-            const { data } = supabase.storage.from('zenith-media').getPublicUrl(path);
-            const senderName = myProfile?.full_name || currentUser.user_metadata?.full_name || 'Zenith Member';
-            const { error: msgError } = await supabase.from('messages').insert({
-              sender_id: currentUser.id,
-              receiver_id: selectedChatUser.id,
-              sender_name: senderName,
-              audio_url: data.publicUrl,
-              content: '🎤 Voice note'
-            });
-            if (msgError) throw new Error('Voice message could not be saved: ' + msgError.message);
-          } catch (err) {
-            setInboxMessage(err.message);
-          } finally {
-            stream.getTracks().forEach((t) => t.stop());
+        recorder.onstop = () => {
+          stream.getTracks().forEach((t) => t.stop());
+          const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
+          if (blob.size === 0) {
+            setInboxMessage('Voice note too short. Hold to record, then tap Square.');
+            return;
           }
+          const url = URL.createObjectURL(blob);
+          setPendingAudioBlob(blob);
+          setPendingAudioUrl(url);
+          setInboxMessage('Voice note ready — Play to preview, Trash to delete, or tap Send.');
         };
         recorder.start();
-mediaRecorderRef.current = recorder;
-setRecording(true);
-setRecordSecs(0);
-if (recordTimerRef.current) clearInterval(recordTimerRef.current);
-recordTimerRef.current = setInterval(() => {
-  setRecordSecs((prev) => {
-    const n = prev + 1;
-    setInboxMessage(`Recording... ${formatTime(n)} - Tap Square to stop and send.`);
-    return n;
-  });
-}, 1000);
-setInboxMessage('Recording... 0:00 - Tap Square to stop and send.');
+        mediaRecorderRef.current = recorder;
+        setRecording(true);
+        setIsPausedRec(false);
+        setRecordSecs(0);
+        if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+        recordTimerRef.current = setInterval(() => {
+          setRecordSecs((prev) => {
+            const n = prev + 1;
+            setInboxMessage(`Recording... ${formatTime(n)} — Tap Pause or Square to review.`);
+            return n;
+          });
+        }, 1000);
+        setInboxMessage('Recording... 0:00 — Tap Pause or Square to review.');
       } catch (err) {
         setInboxMessage(err.message || 'Microphone permission denied. Allow Mic in browser settings and try again.');
       }
     } else {
       mediaRecorderRef.current?.stop();
-if (recordTimerRef.current) clearInterval(recordTimerRef.current);
-setRecordSecs(0);
-setRecording(false);
-setInboxMessage('');
+      if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+      setRecordSecs(0);
+      setRecording(false);
+      setIsPausedRec(false);
     }
   };
+  
 
   const handleBlock = () => {
     setIsBlocked(true);
@@ -280,6 +331,12 @@ return (
   
       <div className="flex items-center gap-2 border-b border-amber-500/20 pb-2">
         <button onClick={() => setSelectedChatUser(null)} className="p-1.5 rounded-xl bg-slate-900"><ArrowLeft className="w-4 h-4" /></button>
+              {selectedChatUser.avatar_url ? (
+              <img src={selectedChatUser.avatar_url} alt={selectedChatUser.full_name} className="w-9 h-9 rounded-full object-cover border border-amber-500/40 shrink-0" />
+            ) : (
+              <div className="w-9 h-9 rounded-full bg-slate-800 border border-amber-500/30 flex items-center justify-center text-xs font-black text-amber-400 shrink-0">{(selectedChatUser.full_name || 'Z')[0]}</div>
+            )}
+              
         <div className="flex-1">
           <h3 className="font-bold text-sm flex items-center gap-1">{selectedChatUser.full_name} {selectedChatUser.is_verified && <ShieldCheck className="w-3.5 h-3.5 text-sky-400" />}</h3>
           <p className="text-[10px] text-emerald-400">● {selectedChatUser.country} • {selectedChatUser.age} yrs • FREE CHAT</p>
@@ -333,7 +390,13 @@ return (
         {messages.map((m) => {
           const mine = m.sender_id === currentUser.id;
           return (
-            <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                            <div key={m.id} className={`flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'}`}>
+                  {!mine && (selectedChatUser.avatar_url ? (
+                    <img src={selectedChatUser.avatar_url} alt="" className="w-7 h-7 rounded-full object-cover border border-amber-500/30 shrink-0" />
+                  ) : (
+                    <div className="w-7 h-7 rounded-full bg-slate-800 flex items-center justify-center text-[10px] font-black text-amber-400 shrink-0">{(selectedChatUser.full_name || 'Z')[0]}</div>
+                  ))}
+                    
               <div className={`max-w-[78%] rounded-2xl px-3 py-2 text-xs ${mine ? 'zenith-gold font-semibold' : 'bg-slate-800 text-white'}`}>
                 <p className="text-[9px] opacity-70 mb-0.5">{mine ? 'You' : m.sender_name}</p>
 <button onClick={()=>openMsgMenu({...m, isMine: mine})} className="float-right text-[14px] opacity-70 px-1">⋮</button>
@@ -345,6 +408,13 @@ return (
 </>)}
                 <p className="text-[8px] opacity-60 mt-1">{new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
               </div>
+                      {mine && (myProfile?.avatar_url ? (
+                    <img src={myProfile.avatar_url} alt="" className="w-7 h-7 rounded-full object-cover border border-amber-500/40 shrink-0" />
+                  ) : (
+                    <div className="w-7 h-7 rounded-full bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-[10px] font-black text-amber-300 shrink-0">{(myProfile?.full_name || 'Y')[0]}</div>
+                  ))}
+
+
             </div>
           );
         })}
@@ -356,19 +426,33 @@ return (
         </div>
       )}
 
+            {pendingAudioUrl && !recording && (
+        <div className="flex items-center justify-between gap-2 bg-slate-900/95 border border-amber-500/40 rounded-2xl px-3 py-2">
+          <VoiceAudio src={pendingAudioUrl} />
+          <button type="button" onClick={discardVoiceNote} title="Delete voice note" className="p-2 rounded-xl bg-rose-500/20 text-rose-400 hover:bg-rose-500/30">
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       <form onSubmit={sendText} className="flex gap-2">
-        <button type="button" onClick={toggleRecordVoice} disabled={isBlocked} className={`p-2.5 rounded-xl ${recording ? 'bg-rose-600 animate-pulse' : 'bg-slate-800 text-amber-400'} disabled:opacity-40`}>
+        <button type="button" onClick={toggleRecordVoice} disabled={isBlocked} title={recording ? 'Stop recording to review' : 'Record voice note'} className={`p-2.5 rounded-xl ${recording ? 'bg-rose-600 animate-pulse' : 'bg-slate-800 text-amber-400'} disabled:opacity-40`}>
           {recording ? <Square className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
         </button>
+        {recording && (
+          <button type="button" onClick={togglePauseRec} title={isPausedRec ? 'Resume recording' : 'Pause recording'} className="p-2.5 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300">
+            {isPausedRec ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+          </button>
+        )}
         <button type="button" onClick={() => imageInputRef.current?.click()} disabled={isBlocked || uploadingImage} className="p-2.5 rounded-xl bg-slate-800 text-emerald-400 disabled:opacity-40" title="Send Picture - FREE">
           {uploadingImage ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImageIcon className="w-4 h-4" />}
         </button>
         <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
-        <input value={text} onChange={(e) => setText(e.target.value)} disabled={isBlocked} placeholder={isBlocked ? 'User blocked' : 'Type a message... FREE'} className="flex-1 bg-[#10101e] border border-slate-700 rounded-xl px-3 text-xs disabled:opacity-40" />
-        <button type="submit" disabled={sending || isBlocked} className="zenith-gold px-4 rounded-xl text-xs font-extrabold flex items-center gap-1 disabled:opacity-40">
+        <input value={text} onChange={(e) => setText(e.target.value)} disabled={isBlocked || !!pendingAudioBlob} placeholder={isBlocked ? 'User blocked' : pendingAudioBlob ? 'Voice note ready — tap Send or Trash' : 'Type a message... FREE'} className="flex-1 bg-[#10101e] border border-slate-700 rounded-xl px-3 text-xs disabled:opacity-40" />
+        <button type="submit" disabled={sending || isBlocked || (!text.trim() && !pendingAudioBlob)} className="zenith-gold px-4 rounded-xl text-xs font-extrabold flex items-center gap-1 disabled:opacity-40">
           {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
         </button>
-        </form>
+      </form>
   <p className="text-center text-[11px] text-slate-500 pt-1">FREE: Chat + Pictures + Voice Notes</p>
   </div>
   );
