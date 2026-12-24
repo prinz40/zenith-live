@@ -7,6 +7,7 @@ import WalletHub from '../components/WalletHub';
 import LiveCallHub from '../components/LiveCallHub';
 import PlayLounge from '../components/PlayLounge';
 import AdminHub, { FOUNDER_EMAIL } from '../components/AdminHub';
+import UserProfileModal from '../components/UserProfileModal';
 import { Flame, Globe, Compass, Gamepad2, Video, MessageCircle, Crown, Lock, Coins, Search, ShieldCheck, Sparkles, X, User, LogOut, Pencil, Camera, Save, Check, ArrowLeft, RefreshCw, Images, SlidersHorizontal, Settings, Bell, Eye, EyeOff } from 'lucide-react';
 const COUNTRIES = ['All Countries', 'Nigeria', 'Ghana', 'Kenya', 'South Africa', 'USA', 'UK', 'Canada', 'Brazil', 'Germany', 'France', 'Italy', 'Spain', 'Netherlands', 'UAE', 'India', 'Philippines', 'Japan', 'Australia', 'Mexico', 'Colombia'];
 export default function ZenithLiveApp() {
@@ -21,6 +22,7 @@ export default function ZenithLiveApp() {
   const [showFilters, setShowFilters] = useState(false); const [searching, setSearching] = useState(false); const [searchCount, setSearchCount] = useState(0);
   const [selectedChatUser, setSelectedChatUser] = useState(null);
   const [activeCallUser, setActiveCallUser] = useState(null);
+  const [viewingUser, setViewingUser] = useState(null);
   const [showAuth, setShowAuth] = useState(false);
   const [isSignUp, setIsSignUp] = useState(true);
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [fullName, setFullName] = useState(''); const [age, setAge] = useState('22'); const [country, setCountry] = useState('Nigeria'); const [bio, setBio] = useState('');
@@ -119,7 +121,8 @@ export default function ZenithLiveApp() {
             {showFilters && (<div className="bg-[#121224] border border-slate-700 rounded-2xl p-3 space-y-2"><div className="flex gap-2"><select value={countryFilter} onChange={(e) => setCountryFilter(e.target.value)} className="flex-1 bg-[#06060c] border border-slate-700 rounded-xl px-2 py-2 text-xs font-bold text-amber-300">{COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}</select><select value={minAge} onChange={(e) => setMinAge(e.target.value)} className="bg-[#06060c] border border-slate-700 rounded-xl px-2 py-2 text-xs">{[18,21,25,30,35,40].map(a => <option key={a} value={a}>Age {a}+</option>)}</select><select value={maxAge} onChange={(e) => setMaxAge(e.target.value)} className="bg-[#06060c] border border-slate-700 rounded-xl px-2 py-2 text-xs">{[25,30,35,40,50,60,99].map(a => <option key={a} value={a}>Up to {a}</option>)}</select></div><div className="flex gap-2 flex-wrap"><button onClick={() => setVerifiedOnly(!verifiedOnly)} className={`px-3 py-1.5 rounded-full text-[10px] font-bold ${verifiedOnly ? 'bg-sky-500 text-white' : 'bg-slate-800 text-slate-300'}`}>✓ Verified Only</button><button onClick={() => setVipOnly(!vipOnly)} className={`px-3 py-1.5 rounded-full text-[10px] font-bold ${vipOnly ? 'zenith-gold' : 'bg-slate-800 text-slate-300'}`}>👑 VIP Only</button><button onClick={() => setOnlineOnly(!onlineOnly)} className={`px-3 py-1.5 rounded-full text-[10px] font-bold ${onlineOnly ? 'bg-emerald-500 text-white' : 'bg-slate-800 text-slate-300'}`}>● Online Only</button><button onClick={() => { setSearchQuery(''); setCountryFilter('All Countries'); setMinAge(18); setMaxAge(60); setVerifiedOnly(false); setVipOnly(false); setOnlineOnly(false); }} className="px-3 py-1.5 rounded-full text-[10px] font-bold bg-red-500/20 text-red-300">Clear All</button></div></div>)}
             <p className="text-[10px] text-slate-400">{searching ? '🔍 Searching globally...' : `🌍 ${users.length} members found — Live Global Search`}</p>
           </div>
-          <div className="grid grid-cols-2 gap-3">{filteredUsers.length === 0 && (<div className="col-span-2 text-center py-8 text-xs text-slate-400">No members found yet — Try clearing filters or another country / name.</div>)}{filteredUsers.map((u) => (<div key={u.id} className="zenith-card rounded-2xl p-3 space-y-2 cursor-pointer" onClick={() => { setSelectedChatUser(u); setActiveTab('inbox'); }}><div className="flex items-center justify-between"><span className="text-[10px] font-bold text-emerald-400">● {u.country}</span>{u.is_vip && <Crown className="w-3.5 h-3.5 text-amber-400" />}</div><div className="relative w-fit">{u.avatar_url ? <img src={u.avatar_url} alt={u.full_name} className="w-12 h-12 rounded-full object-cover border border-amber-500/40" /> : <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center font-black text-amber-400">{(u.full_name||'Z')[0]}</div>}<span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#10101e] bg-emerald-400" /></div><div><p className="font-extrabold text-sm flex items-center gap-1 truncate">{u.full_name}, {u.age} {u.is_verified && <ShieldCheck className="w-3.5 h-3.5 text-sky-400 shrink-0" />}</p><p className="text-[10px] text-emerald-400 font-bold">● Online Now</p><p className="text-[11px] text-slate-300 line-clamp-2 mt-0.5">{u.bio}</p></div><div className="flex gap-1.5 pt-1"><button onClick={(e) => { e.stopPropagation(); requireVip(() => { setSelectedChatUser(u); setActiveTab('inbox'); }); }} className="flex-1 bg-slate-800 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1">{!isVip && <Lock className="w-3 h-3 text-amber-400" />} Chat</button><button onClick={(e) => { e.stopPropagation(); handleStartCall(u, 'video'); }} className="flex-1 zenith-royal py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1"><Video className="w-3 h-3" /> Call</button></div></div>))}</div></>)}
+          <div className="grid grid-cols-2 gap-3">{filteredUsers.length === 0 && (<div className="col-span-2 text-center py-8 text-xs text-slate-400">No members found yet — Try clearing filters or another country / name.</div>)}{filteredUsers.map((u) => (<div key={u.id} className="zenith-card rounded-2xl p-3 space-y-2 cursor-pointer" onClick={() => { setViewingUser(u)}
+        }}><div className="flex items-center justify-between"><span className="text-[10px] font-bold text-emerald-400">● {u.country}</span>{u.is_vip && <Crown className="w-3.5 h-3.5 text-amber-400" />}</div><div className="relative w-fit">{u.avatar_url ? <img src={u.avatar_url} alt={u.full_name} className="w-12 h-12 rounded-full object-cover border border-amber-500/40" /> : <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center font-black text-amber-400">{(u.full_name||'Z')[0]}</div>}<span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#10101e] bg-emerald-400" /></div><div><p className="font-extrabold text-sm flex items-center gap-1 truncate">{u.full_name}, {u.age} {u.is_verified && <ShieldCheck className="w-3.5 h-3.5 text-sky-400 shrink-0" />}</p><p className="text-[10px] text-emerald-400 font-bold">● Online Now</p><p className="text-[11px] text-slate-300 line-clamp-2 mt-0.5">{u.bio}</p></div><div className="flex gap-1.5 pt-1"><button onClick={(e) => { e.stopPropagation(); requireVip(() => { setSelectedChatUser(u); setActiveTab('inbox'); }); }} className="flex-1 bg-slate-800 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1">{!isVip && <Lock className="w-3 h-3 text-amber-400" />} Chat</button><button onClick={(e) => { e.stopPropagation(); handleStartCall(u, 'video'); }} className="flex-1 zenith-royal py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1"><Video className="w-3 h-3" /> Call</button></div></div>))}</div></>)}
                                                            {activeTab === 'feed' && <SocialHub currentUser={currentUser} myProfile={myProfile} requireVip={requireVip} onStartCall={handleStartCall} onOpenChat={handleOpenChat} />}
         {activeTab === 'play' && <PlayLounge currentUser={currentUser} myProfile={myProfile} refreshProfile={refreshProfile} requireVip={requireVip} />}
         {activeTab === 'live' && <LiveCallHub currentUser={currentUser} myProfile={myProfile} activeCallUser={activeCallUser} setActiveCallUser={setActiveCallUser} refreshProfile={refreshProfile} requireVip={requireVip} />}
@@ -257,6 +260,17 @@ export default function ZenithLiveApp() {
           </div>
         </div>
       )}
+            {viewingUser && (
+        <UserProfileModal
+          user={viewingUser}
+          currentUser={currentUser}
+          onClose={() => setViewingUser(null)}
+          onOpenChat={(u) => { setSelectedChatUser(u); setActiveTab('inbox'); }}
+          onStartCall={handleStartCall}
+          onRequireAuth={() => setShowAuth(true)}
+        />
+      )}
+      
     </div>
   );
 }
