@@ -1,8 +1,7 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
-import { MessageCircle, Send, Mic, Square, ArrowLeft, Crown, ShieldCheck, Phone, Video, PhoneOff, MicOff, Volume2, Pause, Play, Sparkles, SwitchCamera, Loader2, Image as ImageIcon } from 'lucide-react';
-Pause, Play, Sparkles, SwitchCamera, Loader2, Image as ImageIcon, Trash2 } from 'lucide-react';
+import { MessageCircle, Send, Mic, Square, ArrowLeft, Crown, ShieldCheck, Phone, Video, PhoneOff, MicOff, Volume2, Pause, Play, Sparkles, SwitchCamera, Loader2, Image as ImageIcon, Trash2 } from 'lucide-react';
 const VoiceAudio = ({ src }) => {
   const [dur, setDur] = useState(0);
   const audioRef = useRef(null);
