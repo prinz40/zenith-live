@@ -1,7 +1,96 @@
 'use client';
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
-import { Search, Bell, LogOut, Users, MessageCircle, Camera, Music, Plus, X, Heart, ThumbsUp, Share2, Copy, Flag, EyeOff, Edit3, Trash2, History, Reply, Sparkles } from 'lucide-react';
+import { Search, Bell, LogOut, Users, MessageCircle, Camera, Music, Plus, X, Heart, ThumbsUp, Share2, Copy, Flag, EyeOff, Edit3, Trash2, History, Reply, Sparkles, Volume2, VolumeX, Move } from 'lucide-react';
+const getFilterCss = (filterName = 'Original', brightness = 100) => {
+  const b = (brightness || 100) / 100;
+  if (filterName === 'Zenith Gold') return `brightness(${1.05 * b}) contrast(1.1) saturate(1.25) sepia(0.25)`;
+  if (filterName === 'Lagos Glow') return `brightness(${1.15 * b}) contrast(1.08) saturate(1.35) sepia(0.15)`;
+  if (filterName === 'Golden Hour') return `brightness(${1.05 * b}) contrast(1.1) saturate(1.4) sepia(0.18) hue-rotate(-10deg)`;
+  if (filterName === 'Royal Blue') return `brightness(${0.95 * b}) contrast(1.15) saturate(1.2) hue-rotate(15deg)`;
+  if (filterName === 'Afro Pop') return `brightness(${1.1 * b}) contrast(1.25) saturate(1.6)`;
+  if (filterName === 'Cinematic') return `brightness(${1.05 * b}) contrast(1.25) saturate(1.1) sepia(0.15) hue-rotate(-5deg)`;
+  if (filterName === 'Vintage') return `brightness(${1.05 * b}) contrast(0.9) saturate(0.7) sepia(0.5)`;
+  if (filterName === 'Noir') return `brightness(${1.05 * b}) contrast(1.3) grayscale(1)`;
+  if (filterName === 'Bright') return `brightness(${1.25 * b}) contrast(1.05) saturate(1.1)`;
+  return `brightness(${b})`;
+};
+
+const FeedMusicAutoPlayer = ({ src, muted, onToggleMute }) => {
+  const containerRef = useRef(null);
+  const audioRef = useRef(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  useEffect(() => {
+    if (!src) return;
+    const audio = new Audio(src);
+    audio.loop = true;
+    audio.muted = muted;
+    audioRef.current = audio;
+
+    const tryPlay = () => {
+      audio.muted = muted;
+      audio.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
+            tryPlay();
+          } else {
+            audio.pause();
+            setIsPlaying(false);
+          }
+        });
+      },
+      { threshold: [0.55] }
+    );
+
+    if (containerRef.current) observer.observe(containerRef.current);
+    const unlock = () => {
+      if (containerRef.current) {
+        const rect = containerRef.current.getBoundingClientRect();
+        if (rect.top < window.innerHeight * 0.75 && rect.bottom > window.innerHeight * 0.25) {
+          tryPlay();
+        }
+      }
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('pointerdown', unlock);
+      audio.pause();
+      audioRef.current = null;
+    };
+  }, [src]);
+
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.muted = muted;
+      if (!muted && audioRef.current.paused) {
+        audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+      }
+    }
+  }, [muted]);
+
+  if (!src) return null;
+
+  return (
+    <div ref={containerRef} className="inline-flex items-center">
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); onToggleMute(); }}
+        title={muted ? 'Unmute music' : 'Mute music'}
+        className="w-8 h-8 rounded-full bg-black/75 border border-white/20 text-white flex items-center justify-center shadow-lg hover:bg-black"
+      >
+        {muted || !isPlaying ? <VolumeX className="w-4 h-4 text-amber-300" /> : <Volume2 className="w-4 h-4 text-emerald-400 animate-pulse" />}
+      </button>
+    </div>
+  );
+};
+
 export default function SocialHub({ onViewProfile }) {
   const [user, setUser] = useState(null);
   const [posts, setPosts] = useState([]);
@@ -51,6 +140,11 @@ const [previewProgress, setPreviewProgress] = useState(0);
 const [postTextStyle, setPostTextStyle] = useState({ color: '#FFFFFF', size: 'Medium', align: 'Center', bold: true, shadow: true, font: 'Bold' });
 const [postFilter, setPostFilter] = useState('Original');
 const [postBrightness, setPostBrightness] = useState(100);
+    const [overlayText, setOverlayText] = useState('');
+  const [overlayPos, setOverlayPos] = useState({ x: 50, y: 50 });
+  const [draggingText, setDraggingText] = useState(false);
+  const [feedMusicMuted, setFeedMusicMuted] = useState(false);
+  
   const getPhotoFilter = () => {
   const b = postBrightness / 100;
   if (postFilter === 'Zenith Gold') return `brightness(${1.05 * b}) contrast(1.1) saturate(1.25) sepia(0.25)`;
@@ -154,48 +248,62 @@ if (mediaList[0] && mediaList[0].file) {
     finalMediaUrl = urlData.publicUrl;
   }
 }
+        const packedOverlay = overlayText.trim()
+      ? JSON.stringify({ text: overlayText.trim(), x: overlayPos.x, y: overlayPos.y, size: postTextStyle.size })
+      : null;
+
     const post = {
       id: Date.now().toString(),
       content: newPost,
       media_url: finalMediaUrl,
       media_type: finalMediaType,
       song_link: selectedMusic?.previewUrl || selectedMusic?.preview || selectedMusic?.preview_url || songLink || null,
-      author: user?.email?.split('@')[0] || 'You',
+      author: user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Zenith Member',
       likes: 0,
       comments: [],
       created_at: new Date().toISOString(),
-      text_color: postTextStyle?.color || textColor,
-text_align: postTextStyle?.align || textAlign,
-text_size: postTextStyle?.size || textSize,
-filter: postFilter,
-brightness: postBrightness,
-song_title: selectedMusic?.title || null,
-song_artist: selectedMusic?.artist || null,
-song_cover: selectedMusic?.cover || null,
+      text_color: postTextStyle?.color || '#FFFFFF',
+      text_align: postTextStyle?.align || 'Center',
+      text_size: postTextStyle?.size || 'Medium',
+      filter: postFilter,
+      brightness: postBrightness,
+      song_title: selectedMusic?.title || null,
+      song_artist: selectedMusic?.artist || null,
+      song_cover: selectedMusic?.cover || null,
+      overlay_text: packedOverlay,
     };
     setPosts([post, ...posts]);
     const { error: saveError } = await supabase.from('posts').insert([{
-user_id: user?.id || null,
-author_name: post.author,
-caption: post.content,
-content: post.content,
-media_url: post.media_url,
-media_type: post.media_type,
-likes_count: 0,
-created_at: post.created_at,
-song_link: post.song_link,
-song_title: post.song_title,
-song_artist: post.song_artist,
+      user_id: user?.id || null,
+      author_name: post.author,
+      caption: post.content,
+      content: post.content,
+      media_url: post.media_url,
+      media_type: post.media_type,
+      likes_count: 0,
+      created_at: post.created_at,
+      song_link: post.song_link,
+      song_title: post.song_title,
+      song_artist: post.song_artist,
       filter_name: post.filter || null,
-text_color: post.text_color || null,
-brightness: post.brightness || null,
-overlay_text: post.overlayText || null,
-image_url: post.media_url
-}]);
-if (saveError) console.log('Save failed:', saveError.message);
-    setNewPost(''); setMediaUrl(''); setSongLink(''); setMediaList([]); setMusicQuery(''); setShowComposer(false);
+      text_color: post.text_color || null,
+      brightness: post.brightness || null,
+      overlay_text: packedOverlay,
+      image_url: post.media_url
+    }]);
+    if (saveError) console.log('Save failed:', saveError.message);
+    setNewPost('');
+    setOverlayText('');
+    setOverlayPos({ x: 50, y: 50 });
+    setSelectedMusic(null);
+    setMediaUrl('');
+    setSongLink('');
+    setMediaList([]);
+    setMusicQuery('');
+    setShowComposer(false);
     showToast('Posted!');
   };
+  
   const handleCancelPost = () => {
   setNewPost('');
   setMediaList([]);
@@ -358,39 +466,82 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
                     <button type="button" onClick={() => { setMediaType('video'); fileRef.current?.click(); }} className="flex-1 bg-gray-100 dark:bg-gray-800 py-2 rounded-lg text-sm">🎥 Video</button>
                   </div>
                   <input ref={fileRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={handleFile} />
-                  {mediaList.length > 0 && (
-                    <div className="grid grid-cols-3 gap-2">
-                      {mediaList.map((m, i) => (
-                        <div key={i} className="relative aspect-square rounded-lg overflow-hidden bg-gray-100">
-                          {m.type === 'video' ? <video src={m.url} className="w-full h-full object-cover" /> : <img src={m.url} alt="" className="w-full h-full object-cover" style={{ filter: getFilterStyle() }} />}
-                          <button type="button" onClick={() => setMediaList(mediaList.filter((_, j) => j !== i))} className="absolute top-1 right-1 bg-red-600 text-white w-6 h-6 rounded-full text-xs">×</button>
+                                      {mediaList.length > 0 && (
+                      <div className="space-y-2">
+                        <div
+                          onPointerMove={(e) => {
+                            if (!draggingText) return;
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            const x = Math.min(92, Math.max(8, ((e.clientX - rect.left) / rect.width) * 100));
+                            const y = Math.min(92, Math.max(8, ((e.clientY - rect.top) / rect.height) * 100));
+                            setOverlayPos({ x: Math.round(x), y: Math.round(y) });
+                          }}
+                          onPointerUp={() => setDraggingText(false)}
+                          onPointerLeave={() => setDraggingText(false)}
+                          className="relative rounded-xl overflow-hidden bg-black border border-amber-500/30 touch-none select-none"
+                        >
+                          {mediaList[0].type === 'video' ? (
+                            <video src={mediaList[0].url} className="w-full max-h-72 object-cover" />
+                          ) : (
+                            <img src={mediaList[0].url} alt="" className="w-full max-h-72 object-cover" style={{ filter: getPhotoFilter() }} />
+                          )}
+                          {overlayText.trim() && (
+                            <div
+                              onPointerDown={(e) => { e.stopPropagation(); setDraggingText(true); }}
+                              style={{
+                                left: `${overlayPos.x}%`,
+                                top: `${overlayPos.y}%`,
+                                transform: 'translate(-50%, -50%)',
+                                color: postTextStyle.color,
+                                fontSize: postTextStyle.size === 'Small' ? 14 : postTextStyle.size === 'Medium' ? 20 : postTextStyle.size === 'Big' ? 26 : 32,
+                                fontWeight: postTextStyle.bold ? 'bold' : 'normal',
+                                textShadow: '0 2px 10px rgba(0,0,0,0.9)'
+                              }}
+                              className="absolute px-3 py-1 rounded-lg bg-black/35 border border-white/25 cursor-grab active:cursor-grabbing whitespace-nowrap flex items-center gap-1"
+                            >
+                              <Move className="w-3 h-3 text-amber-300 shrink-0" />
+                              <span>{overlayText}</span>
+                            </div>
+                          )}
+                          <button type="button" onClick={() => setMediaList(mediaList.filter((_, j) => j !== 0))} className="absolute top-2 right-2 bg-red-600 text-white w-7 h-7 rounded-full text-xs font-bold">✕</button>
                         </div>
+                        {mediaList.length > 1 && (
+                          <div className="grid grid-cols-3 gap-2">
+                            {mediaList.slice(1).map((m, i) => (
+                              <div key={i + 1} className="relative aspect-square rounded-lg overflow-hidden bg-gray-100">
+                                {m.type === 'video' ? <video src={m.url} className="w-full h-full object-cover" /> : <img src={m.url} alt="" className="w-full h-full object-cover" style={{ filter: getPhotoFilter() }} />}
+                                <button type="button" onClick={() => setMediaList(mediaList.filter((_, j) => j !== i + 1))} className="absolute top-1 right-1 bg-red-600 text-white w-6 h-6 rounded-full text-xs">×</button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {/* ===== PASTE 1B - COMPOSER MUSIC + TEXT STUDIO ===== */}
+                  {/* TEXT STUDIO */}
+                  <div style={{ border: '1px solid #333', borderRadius: 12, padding: 12, marginTop: 12, background: '#111' }}>
+                    <b style={{ color: '#FFD700' }}>✍️ Text Studio (Drag Text on Photo)</b>
+                    <input
+                      value={overlayText}
+                      onChange={(e) => setOverlayText(e.target.value)}
+                      placeholder="Type text to drag onto your photo..."
+                      className="w-full mt-2 p-2.5 rounded-lg bg-gray-900 border border-amber-500/30 text-xs text-white"
+                    />
+                    <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                      {['#FFFFFF','#FFD700','#FF4444','#00E676','#40FFFF','#FF69B4','#000000'].map(c => (
+                        <button type="button" key={c} onClick={() => setPostTextStyle({ ...postTextStyle, color: c })} style={{ width: 28, height: 28, borderRadius: '50%', background: c, border: postTextStyle.color === c ? '3px solid #FFD700' : '1px solid #555' }} />
                       ))}
                     </div>
-                  )}
-                </div>
-{/* ===== PASTE 1B - COMPOSER MUSIC + TEXT STUDIO ===== */}
-{/* TEXT STUDIO */}
-<div style={{ border: '1px solid #333', borderRadius: 12, padding: 12, marginTop: 12, background: '#111' }}>
-  <b style={{ color: '#FFD700' }}>✍️ Text Studio</b>
-  <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-    {['#FFFFFF','#FFD700','#FF4444','#00E676','#4D9FFF','#FF69B4','#000000'].map(c => (
-      <button key={c} onClick={() => setPostTextStyle({...postTextStyle, color: c})} style={{ width: 28, height: 28, borderRadius: '50%', background: c, border: postTextStyle.color === c ? '3px solid #FFD700' : '1px solid #555' }} />
-    ))}
-  </div>
-  <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-    {['Small','Medium','Big','Huge'].map(s => (
-      <button key={s} onClick={() => setPostTextStyle({...postTextStyle, size: s})} style={{ padding: '5px 10px', borderRadius: 20, background: postTextStyle.size === s ? '#FFD700' : '#222', color: postTextStyle.size === s ? '#000' : '#fff', border: 'none' }}>{s}</button>
-    ))}
-    {['Left','Center','Right'].map(a => (
-      <button key={a} onClick={() => setPostTextStyle({...postTextStyle, align: a})} style={{ padding: '5px 10px', borderRadius: 20, background: postTextStyle.align === a ? '#FFD700' : '#222', color: postTextStyle.align === a ? '#000' : '#fff', border: 'none' }}>{a}</button>
-    ))}
-    <button onClick={() => setPostTextStyle({...postTextStyle, bold: !postTextStyle.bold})} style={{ padding: '5px 10px', borderRadius: 20, background: postTextStyle.bold ? '#FFD700' : '#222', color: postTextStyle.bold ? '#000' : '#fff', border: 'none' }}>Bold</button>
-  </div>
-  <div style={{ marginTop: 8, color: postTextStyle.color, textAlign: postTextStyle.align.toLowerCase(), fontSize: postTextStyle.size === 'Small' ? 14 : postTextStyle.size === 'Medium' ? 20 : postTextStyle.size === 'Big' ? 28 : 36, fontWeight: postTextStyle.bold ? 'bold' : 'normal', textShadow: postTextStyle.shadow ? '2px 2px 4px #000' : 'none' }}>
-    Preview: {newPost || "Let's vibe together"}
-  </div>
-  {/* FILTERS */}
+                    <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                      {['Small','Medium','Big','Huge'].map(s => (
+                        <button type="button" key={s} onClick={() => setPostTextStyle({ ...postTextStyle, size: s })} style={{ padding: '5px 10px', borderRadius: 20, background: postTextStyle.size === s ? '#FFD700' : '#222', color: postTextStyle.size === s ? '#000' : '#fff', border: 'none' }}>{s}</button>
+                      ))}
+                      <button type="button" onClick={() => setPostTextStyle({ ...postTextStyle, bold: !postTextStyle.bold })} style={{ padding: '5px 10px', borderRadius: 20, background: postTextStyle.bold ? '#FFD700' : '#222', color: postTextStyle.bold ? '#000' : '#fff', border: 'none' }}><b>Bold</b></button>
+                    </div>
+                  </div>
+                  
+  {/* FILTERS */
   <div style={{ marginTop: 10 }}>
     <b style={{ color: '#fff', fontSize: 13 }}>🎨 Filters</b>
     <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
@@ -566,23 +717,89 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
                   <p style={{ color: p.text_color || '#000000' }} className={`${p.text_size || 'text-sm'} whitespace-pre-wrap text-${p.text_align || 'left'}`}>{p.content}</p>
                 )}
 
-                {p.media_url && (p.media_type === 'video' ? <video src={p.media_url} controls onClick={() => setViewPhoto(p)} style={{ cursor: 'pointer' }} className="w-full rounded-xl max-h-[70vh] object-cover" /> : <img src={p.media_url} alt="" onClick={() => setViewPhoto(p)} style={{ cursor: 'pointer' }} className="w-full rounded-xl max-h-[70vh] object-cover" />)}
-                {/* ===== PASTE 1C - FEED MUSIC PLAYER ===== */}
-{(p.music || p.musicUrl || p.song_title || p.song_link) && (
-  <div style={{ marginTop: '10px', background: '#111', borderRadius: '12px', padding: '10px', display: 'flex', alignItems: 'center', gap: '10px', border: '1px solid #333' }}>
-    {(p.music?.cover || p.musicCover) && (
-      <img src={p.music?.cover || p.musicCover || p.song_cover} alt="" style={{ width: '48px', height: '48px', borderRadius: '8px', objectFit: 'cover' }} />
-    )}
-    <div style={{ flex: 1, minWidth: 0 }}>
-      <div style={{ color: '#fff', fontSize: '13px', fontWeight: '700' }}>
-        🎵 {p.music?.title || p.musicTitle || p.song_title || 'Attached Music'}
-      </div>
-      <div style={{ color: '#aaa', fontSize: '12px' }}>{p.music?.artist || p.musicArtist || p.song_artist || ''}</div>
-      <audio controls preload="none" src={p.music?.previewUrl || p.song_link || p.musicUrl} style={{ width: '100%', height: '32px', marginTop: '6px' }} />
-    </div>
-  </div>
-)}
-{/* ===== END 1C ===== */}
+                                      {(() => {
+                        const songSrc = p.music?.previewUrl || p.song_link || p.musicUrl;
+                        const songTitle = p.music?.title || p.musicTitle || p.song_title;
+                        const songArtist = p.music?.artist || p.musicArtist || p.song_artist;
+                        let parsedOverlay = null;
+                        if (p.overlay_text && String(p.overlay_text).trim()) {
+                          try {
+                            const obj = JSON.parse(p.overlay_text);
+                            if (obj && obj.text) parsedOverlay = obj;
+                            else parsedOverlay = { text: String(p.overlay_text), x: 50, y: 50, size: 'Medium' };
+                          } catch {
+                            parsedOverlay = { text: String(p.overlay_text), x: 50, y: 50, size: 'Medium' };
+                          }
+                        }
+                        return (
+                          <div className="space-y-2">
+                            {songTitle && (
+                              <div className="flex items-center gap-1.5 text-xs font-bold text-amber-400">
+                                <Music className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate">{songTitle}{songArtist ? ` • ${songArtist}` : ''}</span>
+                              </div>
+                            )}
+
+                            {p.media_url ? (
+                              <div className="relative rounded-xl overflow-hidden bg-black">
+                                {p.media_type === 'video' ? (
+                                  <video src={p.media_url} controls className="w-full rounded-xl max-h-[70vh] object-cover" />
+                                ) : (
+                                  <img
+                                    src={p.media_url}
+                                    alt=""
+                                    onClick={() => setViewPhoto(p)}
+                                    style={{ cursor: 'pointer', filter: getFilterCss(p.filter || p.filter_name, p.brightness) }}
+                                    className="w-full rounded-xl max-h-[70vh] object-cover"
+                                  />
+                                )}
+                                {parsedOverlay && (
+                                  <div
+                                    style={{
+                                      left: `${parsedOverlay.x ?? 50}%`,
+                                      top: `${parsedOverlay.y ?? 50}%`,
+                                      transform: 'translate(-50%, -50%)',
+                                      color: p.text_color || '#FFFFFF',
+                                      fontSize: parsedOverlay.size === 'Small' ? 14 : parsedOverlay.size === 'Big' ? 26 : parsedOverlay.size === 'Huge' ? 32 : 20,
+                                      fontWeight: 'bold',
+                                      textShadow: '0 2px 10px rgba(0,0,0,0.9)'
+                                    }}
+                                    className="absolute px-3 py-1 rounded-lg bg-black/30 pointer-events-none whitespace-nowrap"
+                                  >
+                                    {parsedOverlay.text}
+                                  </div>
+                                )}
+                                {songSrc && (
+                                  <div className="absolute bottom-3 right-3 z-10">
+                                    <FeedMusicAutoPlayer
+                                      src={songSrc}
+                                      muted={feedMusicMuted}
+                                      onToggleMute={() => setFeedMusicMuted((m) => !m)}
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                            ) : songSrc ? (
+                              <div className="flex items-center justify-between gap-2 bg-[#111] border border-amber-500/30 rounded-xl px-3 py-2.5">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <Music className="w-4 h-4 text-amber-400 shrink-0" />
+                                  <div className="truncate">
+                                    <p className="text-xs font-extrabold text-white truncate">{songTitle || 'Attached Music'}</p>
+                                    {songArtist && <p className="text-[11px] text-slate-400 truncate">{songArtist}</p>}
+                                  </div>
+                                </div>
+                                <FeedMusicAutoPlayer
+                                  src={songSrc}
+                                  muted={feedMusicMuted}
+                                  onToggleMute={() => setFeedMusicMuted((m) => !m)}
+                                />
+                              </div>
+                            ) : null}
+                          </div>
+                        );
+                      })()}
+                      {/* ===== END 1C ===== */}
+                      
                 <div className="flex gap-4 pt-2 border-t">
                   <button onClick={() => handleLike(p.id)} className="flex items-center gap-1 text-sm"><Heart size={16} /> {p.likes || 0}</button>
                   <button onClick={() => setShowComments({ ...showComments, [p.id]: !showComments[p.id] })} className="text-sm">💬    {getTotalComments(p)} Comments</button>
