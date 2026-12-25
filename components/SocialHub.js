@@ -551,7 +551,7 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
     <label style={{ color: '#aaa', fontSize: 12 }}>Brightness: {postBrightness}%</label>
     <input type="range" min="50" max="150" value={postBrightness} onChange={(e) => setPostBrightness(e.target.value)} style={{ width: '100%' }} />
   </div>
-
+</div>
 {/* MUSIC SEARCH - PROFESSIONAL */}
 <div style={{ border: '1px solid #333', borderRadius: 12, padding: 12, marginTop: 12, background: '#111' }}>
   <b style={{ color: '#FFD700' }}>🎵 Music Search</b>
