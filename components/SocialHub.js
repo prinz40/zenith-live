@@ -517,7 +517,6 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
                         )}
                       </div>
                     )}
-                  </div>
                   {/* ===== PASTE 1B - COMPOSER MUSIC + TEXT STUDIO ===== */}
                   {/* TEXT STUDIO */}
                   <div style={{ border: '1px solid #333', borderRadius: 12, padding: 12, marginTop: 12, background: '#111' }}>
