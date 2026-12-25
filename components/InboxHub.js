@@ -3,26 +3,55 @@ import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { MessageCircle, Send, Mic, Square, ArrowLeft, Crown, ShieldCheck, Phone, Video, PhoneOff, MicOff, Volume2, Pause, Play, Sparkles, SwitchCamera, Loader2, Image as ImageIcon, Trash2 } from 'lucide-react';
 const VoiceAudio = ({ src }) => {
+  const [playing, setPlaying] = useState(false);
   const [dur, setDur] = useState(0);
+  const [cur, setCur] = useState(0);
   const audioRef = useRef(null);
-  const fixedRef = useRef(false);
 
-  const fixDur = (e) => {
-    if (fixedRef.current) return;
-    const d = e.target.duration;
-    if (isFinite(d) && d > 0) {
-      fixedRef.current = true;
-      setDur(d);
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+    };
+  }, [src]);
+
+  const togglePlay = () => {
+    if (!src) return;
+    if (!audioRef.current) {
+      const a = new Audio(src);
+      a.onloadedmetadata = () => {
+        if (isFinite(a.duration) && a.duration > 0) setDur(Math.round(a.duration));
+      };
+      a.ontimeupdate = () => setCur(Math.round(a.currentTime));
+      a.onended = () => { setPlaying(false); setCur(0); };
+      a.onerror = () => setPlaying(false);
+      audioRef.current = a;
+    }
+    if (playing) {
+      audioRef.current.pause();
+      setPlaying(false);
+    } else {
+      audioRef.current.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
     }
   };
 
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
   return (
-    <div className="flex items-center gap-2">
-      <audio ref={audioRef} src={src} preload="none" controls className="h-8 w-44 mt-1" onLoadedMetadata={fixDur} />
-      {dur > 0 && <span className="text-[10px] opacity-70">{formatAudioTime(Math.round(dur))}</span>}
+    <div className="flex items-center gap-2 py-1">
+      <button type="button" onClick={togglePlay} className="w-7 h-7 rounded-full bg-black/25 flex items-center justify-center shrink-0">
+        {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+      </button>
+      <div className="w-24 h-1.5 rounded-full bg-black/25 overflow-hidden">
+        <div className="h-full bg-current transition-all" style={{ width: dur > 0 ? `${Math.min(100, (cur / dur) * 100)}%` : playing ? '50%' : '0%' }} />
+      </div>
+      <span className="text-[10px] font-bold opacity-80">{fmt(playing ? cur : dur)}</span>
     </div>
   );
 };
+
 
 export default function InboxHub({ currentUser, myProfile, users, selectedChatUser, setSelectedChatUser, requireVip, onStartCall }) {
   
@@ -215,7 +244,8 @@ const [showDeleteChoice, setShowDeleteChoice] = useState(false);
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('Voice recording not supported on this browser. Please use Chrome.');
         discardVoiceNote();
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const recorder = new MediaRecorder(stream);
+                const recorder = new MediaRecorder(stream, { audioBitsPerSecond: 32000 });
+
         chunksRef.current = [];
         recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
         recorder.onstop = () => {
