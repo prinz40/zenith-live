@@ -451,6 +451,7 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
   <b>Create Post</b>
   <button onClick={handleCancelPost} style={{ background: '#333', color: '#fff', padding: '5px 12px', borderRadius: 20, border: 'none' }}>✕ Close</button>
+          </div>
                 <textarea value={newPost} onChange={(e) => setNewPost(e.target.value)} placeholder="Write something..." className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800 min-h-[100px]" style={{ color: postTextStyle.color, fontSize: postTextStyle.size, textAlign: postTextStyle.align }} />
 
 
@@ -515,6 +516,7 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
                           </div>
                         )}
                       </div>
+
                     )}
                   {/* ===== PASTE 1B - COMPOSER MUSIC + TEXT STUDIO ===== */}
                   {/* TEXT STUDIO */}
