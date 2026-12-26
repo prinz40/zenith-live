@@ -541,7 +541,7 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
                     </div>
                   </div>
                   
-  {/* FILTERS */
+  {/* FILTERS */}
   <div style={{ marginTop: 10 }}>
     <b style={{ color: '#fff', fontSize: 13 }}>🎨 Filters</b>
     <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
