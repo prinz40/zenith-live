@@ -586,8 +586,8 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
 {/* ===== END 1B ===== */}
                 <button onClick={handleCreatePost} className="w-full bg-purple-600 text-white py-3 rounded-xl font-semibold">Post</button>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 )}
         {/* RETURN BUTTON - SHOWS ON EVERY SCREEN EXCEPT FEED */}
