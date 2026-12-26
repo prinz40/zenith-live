@@ -1057,7 +1057,6 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
               </div>
             </>
           )}
-        </>
       )}
     </div>
   );
