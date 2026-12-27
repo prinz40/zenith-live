@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 import {
   Gamepad2, Flame, Trophy, RefreshCw, Music, Play, Pause, Square,
   Upload, Dices, Sparkles, Scissors, MessageCircle, Brain, Zap,
-  Timer, Heart, Target, Crown, Lock, Award, CheckCircle2, XCircle
+  Timer, Heart, Target, Crown, Lock, Award, CheckCircle2, XCircle, Wallet
 } from 'lucide-react';
 
 const CLEAN_DARES = [
@@ -88,13 +88,19 @@ const VIBE_TRACKS = [
 
 const SPIN_PRIZES = Array.of(5, 0, 10, 0, 15, 0, 20, 40);
 const MEMORY_EMOJIS = ['❤️', '🔥', '⭐', '🎵', '🌙', '💎', '🦁', '👑'];
-const DICE_DOTS = { 1: Array.of(4), 2: Array.of(0, 8), 3: Array.of(0, 4, 8), 4: Array.of(0, 2, 6, 8), 5: Array.of(0, 2, 4, 6, 8), 6: Array.of(0, 2, 3, 5, 6, 8) };
-
+const DICE_DOTS = {
+  1: Array.of(4),
+  2: Array.of(0, 8),
+  3: Array.of(0, 4, 8),
+  4: Array.of(0, 2, 6, 8),
+  5: Array.of(0, 2, 4, 6, 8),
+  6: Array.of(0, 2, 3, 5, 6, 8),
+};
 
 const GRADE_CONFIG = {
-  1: { label: "Grade 1 • Rookie", triviaTime: 15, memoryMaxMoves: 18, tapTarget: 45, hlStreakTarget: 3, reactionMaxMs: 280, rewardMult: 1, badgeColor: "from-emerald-500 to-teal-600" },
-  2: { label: "Grade 2 • Pro", triviaTime: 10, memoryMaxMoves: 14, tapTarget: 55, hlStreakTarget: 4, reactionMaxMs: 245, rewardMult: 1.5, badgeColor: "from-amber-500 to-orange-600" },
-  3: { label: "Grade 3 • Master", triviaTime: 7, memoryMaxMoves: 12, tapTarget: 65, hlStreakTarget: 5, reactionMaxMs: 215, rewardMult: 2, badgeColor: "from-fuchsia-600 to-purple-700" },
+  1: { label: "Grade 1 • Rookie", triviaTime: 15, memoryMaxMoves: 18, tapTarget: 45, hlStreakTarget: 3, reactionMaxMs: 280, rewardMult: 1 },
+  2: { label: "Grade 2 • Pro", triviaTime: 10, memoryMaxMoves: 14, tapTarget: 55, hlStreakTarget: 4, reactionMaxMs: 245, rewardMult: 1.5 },
+  3: { label: "Grade 3 • Master", triviaTime: 7, memoryMaxMoves: 12, tapTarget: 65, hlStreakTarget: 5, reactionMaxMs: 215, rewardMult: 2 },
 };
 
 const SIMON_COLORS = [
@@ -112,6 +118,8 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
   const [selectedGrade, setSelectedGrade] = useState(1);
   const [soloScore, setSoloScore] = useState(0);
   const [soloPoints, setSoloPoints] = useState(0);
+  const [walletCoins, setWalletCoins] = useState(myProfile?.coins ?? 0);
+  const [savingCoins, setSavingCoins] = useState(false);
   const [playMessage, setPlayMessage] = useState('');
 
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -141,12 +149,12 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
   const [rpsResult, setRpsResult] = useState('');
   const [rpsFighting, setRpsFighting] = useState(false);
   const [spinning, setSpinning] = useState(false);
-    const [spinResult, setSpinResult] = useState(null);
+  const [spinResult, setSpinResult] = useState(null);
   const [spinDeg, setSpinDeg] = useState(0);
 
-  const [memoryCards, setMemoryCards] = useState([]);
-  const [flipped, setFlipped] = useState([]);
-  const [matched, setMatched] = useState([]);
+  const [memoryCards, setMemoryCards] = useState(new Array());
+  const [flipped, setFlipped] = useState(new Array());
+  const [matched, setMatched] = useState(new Array());
   const [memoryMoves, setMemoryMoves] = useState(0);
   const [memoryFailed, setMemoryFailed] = useState(false);
 
@@ -168,10 +176,10 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
 
   const [vaultSecret, setVaultSecret] = useState(() => String(Math.floor(100 + Math.random() * 900)));
   const [vaultGuess, setVaultGuess] = useState('');
-  const [vaultHistory, setVaultHistory] = useState([]);
+  const [vaultHistory, setVaultHistory] = useState(new Array());
   const [vaultSolved, setVaultSolved] = useState(false);
 
-  const [simonSeq, setSimonSeq] = useState([]);
+  const [simonSeq, setSimonSeq] = useState(new Array());
   const [simonUserIdx, setSimonUserIdx] = useState(0);
   const [simonLit, setSimonLit] = useState(null);
   const [simonStatus, setSimonStatus] = useState('idle');
@@ -181,18 +189,61 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
   const [scrambleInput, setScrambleInput] = useState('');
   const [scrambleFeedback, setScrambleFeedback] = useState('');
 
+  useEffect(() => {
+    if (typeof myProfile?.coins === 'number') {
+      setWalletCoins(myProfile.coins);
+    }
+  }, [myProfile?.coins]);
+
+  useEffect(() => {
+    const key = `zenith_play_stats_${currentUser?.id || 'guest'}`;
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || 'null');
+      if (saved) {
+        if (typeof saved.soloPoints === 'number') setSoloPoints(saved.soloPoints);
+        if (typeof saved.soloScore === 'number') setSoloScore(saved.soloScore);
+        if (typeof saved.selectedGrade === 'number') setSelectedGrade(saved.selectedGrade);
+      }
+    } catch (e) {}
+  }, [currentUser?.id]);
+
+  useEffect(() => {
+    const key = `zenith_play_stats_${currentUser?.id || 'guest'}`;
+    try {
+      localStorage.setItem(key, JSON.stringify({ soloPoints, soloScore, selectedGrade }));
+    } catch (e) {}
+  }, [soloPoints, soloScore, selectedGrade, currentUser?.id]);
+
   const gradeCfg = GRADE_CONFIG[selectedGrade];
-  const playerLevel = Math.min(10, Math.floor(soloPoints / 50) + 1);
+  const playerLevel = Math.min(20, Math.floor(soloPoints / 50) + 1);
   const levelProgress = (soloPoints % 50) * 2;
 
-  const awardCoins = (basePts, msg) => {
+  const awardCoins = async (basePts, msg) => {
     const earned = Math.round(basePts * gradeCfg.rewardMult);
-    setSoloPoints((p) => p + earned);
-    setSoloScore((s) => s + 1);
-    setPlayMessage(`${msg} (+${earned} pts • ${gradeCfg.label})`);
-  };
+    const nextPts = soloPoints + earned;
+    const nextWins = soloScore + 1;
+    setSoloPoints(nextPts);
+    setSoloScore(nextWins);
 
-  const gradeQuestions = SOLO_TRIVIA.filter((item) => item.grade <= selectedGrade);
+    if (currentUser?.id) {
+      setSavingCoins(true);
+      const currentBalance = typeof walletCoins === 'number' ? walletCoins : (myProfile?.coins || 0);
+      const updatedCoins = currentBalance + earned;
+      setWalletCoins(updatedCoins);
+      const { error } = await supabase
+        .from('profiles')
+        .update({ coins: updatedCoins })
+        .eq('id', currentUser.id);
+      if (!error && refreshProfile) {
+        await refreshProfile();
+      }
+      setSavingCoins(false);
+      setPlayMessage(`${msg} (+${earned} Zenith Coins saved to Wallet! 🪙)`);
+    } else {
+      setPlayMessage(`${msg} (+${earned} pts • Sign in to save to Wallet)`);
+    }
+  };
+    const gradeQuestions = SOLO_TRIVIA.filter((item) => item.grade <= selectedGrade);
   const currentQ = gradeQuestions[currentIdx % gradeQuestions.length] || SOLO_TRIVIA[0];
 
   const gradeScrambles = WORD_SCRAMBLES.filter((w) => w.grade <= selectedGrade);
@@ -316,7 +367,8 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
     const secs = Math.floor(s % 60);
     return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
   };
-    const createMultiplayerGame = async (gameType, isLateNight) => {
+
+  const createMultiplayerGame = async (gameType, isLateNight) => {
     if (!currentUser || !myProfile) { setPlayMessage('Sign in first to host a game!'); return; }
     const deck = isLateNight ? LATE_NIGHT_DARES_18 : CLEAN_DARES;
     const firstCard = deck[Math.floor(Math.random() * deck.length)];
@@ -396,8 +448,7 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
       </div>
     );
   };
-
-  const playRPS = (choice) => {
+    const playRPS = (choice) => {
     if (rpsFighting) return;
     setRpsFighting(true);
     setRpsMe(choice);
@@ -591,7 +642,7 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
       return;
     }
     let exact = 0;
-        let close = 0;
+    let close = 0;
     const secArr = vaultSecret.split('');
     const gusArr = vaultGuess.split('');
     const usedSec = [false, false, false];
@@ -700,17 +751,24 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
         onLoadedMetadata={(e) => setMusicDuration(e.currentTarget.duration)}
       />
 
+      {/* LIVE WALLET COINS + LEVEL / GRADE HEADER CARD */}
       <div className="bg-gradient-to-br from-amber-500 via-fuchsia-600 to-indigo-800 rounded-3xl p-4 shadow-[0_12px_35px_rgba(192,38,211,0.45)] border border-white/15 space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-1.5">
               <Crown className="w-3.5 h-3.5 text-amber-200" />
               <p className="text-[10px] font-black tracking-widest text-amber-100 uppercase">Level {playerLevel} • {gradeCfg.label}</p>
             </div>
-            <p className="text-2xl font-black text-white mt-0.5">{soloPoints} <span className="text-xs font-bold">pts</span> • {soloScore} wins</p>
-            <p className="text-[10px] text-white/85">100 pts = Founder reward in Wallet</p>
+            <p className="text-2xl font-black text-white mt-0.5">{soloPoints} <span className="text-xs font-bold">XP</span> • {soloScore} wins</p>
+            <p className="text-[10px] text-white/85">Every win saves coins straight to your Wallet!</p>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-black/30 backdrop-blur flex items-center justify-center text-2xl border border-white/20 shadow-inner">🎮</div>
+          <div className="bg-black/35 backdrop-blur px-3 py-2 rounded-2xl border border-amber-300/30 text-right shrink-0">
+            <p className="text-[9px] font-black uppercase tracking-wider text-amber-300 flex items-center justify-end gap-1">
+              <Wallet className="w-3 h-3" /> Wallet Coins
+            </p>
+            <p className="text-xl font-black text-white">🪙 {walletCoins}</p>
+            <p className="text-[9px] text-emerald-300 font-bold">{savingCoins ? 'Saving...' : 'Synced ✓'}</p>
+          </div>
         </div>
 
         <div className="space-y-1">
@@ -740,6 +798,7 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
         </div>
       </div>
 
+      {/* GAME JUKEBOX WITH PLAY / PAUSE / STOP */}
       <div className="zenith-card rounded-2xl p-3.5 space-y-2.5 border border-amber-500/20 bg-gradient-to-r from-[#12121f] to-[#0a0a12]">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -872,7 +931,6 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
                     </span>
                   </div>
                 </div>
-
                 <p className="text-sm font-extrabold text-white leading-snug">{currentQ.q}</p>
 
                 <div className="grid grid-cols-2 gap-2">
@@ -881,7 +939,7 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
                     const isRight = opt === currentQ.ans;
                     let btnStyle = 'bg-[#080812] border-slate-700 hover:border-amber-400 text-white';
                     if (triviaLocked) {
-                                          if (isRight) btnStyle = 'bg-emerald-600/90 border-emerald-400 text-white scale-[1.02]';
+                      if (isRight) btnStyle = 'bg-emerald-600/90 border-emerald-400 text-white';
                       else if (isPicked) btnStyle = 'bg-red-600/90 border-red-400 text-white';
                       else btnStyle = 'bg-[#080812]/60 border-slate-800 text-slate-500';
                     }
@@ -909,7 +967,7 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
                   </h3>
                   <button onClick={resetVault} className="text-[10px] bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg font-bold">New Code</button>
                 </div>
-                <p className="text-[11px] text-slate-300">Crack the secret 3-digit PIN in 6 tries! (+35 Base Pts)</p>
+                <p className="text-[11px] text-slate-300">Crack the secret 3-digit PIN in 6 tries! (+35 Base Coins)</p>
 
                 <div className="flex gap-2">
                   <input
@@ -967,7 +1025,119 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
               </div>
             </>
           )}
-                        <div className="zenith-card rounded-3xl p-4 space-y-3 text-center bg-gradient-to-br from-emerald-950/50 to-[#0a0a14] border border-emerald-500/25">
+                    {(gameTab === 'all' || gameTab === 'quick') && (
+            <>
+              <div className="zenith-card rounded-3xl p-4 space-y-3 text-center bg-gradient-to-br from-fuchsia-950/50 to-[#0a0a14] border border-fuchsia-500/30">
+                <div className="flex justify-between items-center">
+                  <h3 className="text-xs font-extrabold text-fuchsia-300 flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4" /> 🌈 Neon Pattern Memory
+                  </h3>
+                  <span className="text-[10px] font-bold text-slate-400">
+                    {simonStatus === 'showing' ? '👀 Watch...' : simonStatus === 'input' ? `👆 Your Turn (${simonUserIdx}/${simonSeq.length})` : `Round ${simonRound}/2`}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5 max-w-[240px] mx-auto">
+                  {SIMON_COLORS.map((pad) => (
+                    <button
+                      key={pad.id}
+                      type="button"
+                      onClick={() => handleSimonTap(pad.id)}
+                      className={`h-16 rounded-2xl border-2 transition-all duration-150 font-black text-xs ${
+                        simonLit === pad.id
+                          ? `${pad.bg} text-slate-950 scale-105 shadow-[0_0_25px_rgba(255,255,255,0.8)] border-white`
+                          : `${pad.dim} text-white/80`
+                      }`}
+                    >
+                      {pad.name}
+                    </button>
+                  ))}
+                </div>
+                {(simonStatus === 'idle' || simonStatus === 'fail') && (
+                  <button onClick={startSimon} className="w-full zenith-royal py-2.5 rounded-xl text-xs font-extrabold">
+                    {simonStatus === 'fail' ? '🔄 Try Pattern Again' : '▶ Start Pattern Challenge'}
+                  </button>
+                )}
+              </div>
+
+              <div className="zenith-card rounded-3xl p-4 space-y-3 bg-gradient-to-br from-red-950/50 to-[#0a0a14] border border-red-500/25">
+                <div className="flex justify-between items-center">
+                  <h3 className="text-xs font-extrabold text-amber-400 flex items-center gap-1"><Dices className="w-4 h-4" /> 🎲 Dice Duel — Best of 3</h3>
+                  <span className="text-[10px] font-black text-amber-300 bg-black/40 px-2.5 py-0.5 rounded-full">Score: {diceRoundMe} - {diceRoundOpp}</span>
+                </div>
+                <div className="flex justify-center items-center gap-6 bg-[#06060c] rounded-2xl py-4 border border-white/5">
+                  <div className="text-center"><div className="flex justify-center">{renderDice(diceMe)}</div><p className="text-[10px] text-slate-400 mt-1.5 font-bold">YOU ({diceRoundMe})</p></div>
+                  <p className="text-lg font-black text-amber-400 animate-pulse">VS</p>
+                  <div className="text-center"><div className="flex justify-center">{renderDice(diceOpp)}</div><p className="text-[10px] text-slate-400 mt-1.5 font-bold">HOUSE ({diceRoundOpp})</p></div>
+                </div>
+                {diceResult && <p className="text-xs text-center font-black text-amber-300">{diceResult}</p>}
+                <button onClick={playDiceDuel} disabled={diceRolling} className="w-full zenith-gold py-2.5 rounded-xl text-xs font-extrabold disabled:opacity-50">
+                  {diceRolling ? 'Rolling... 🎲' : '🎲 Roll Dice (First to 2 Wins)'}
+                </button>
+              </div>
+
+              <div className="zenith-card rounded-3xl p-4 space-y-3 bg-gradient-to-br from-blue-950/50 to-[#0a0a14] border border-blue-500/25">
+                <div className="flex justify-between items-center">
+                  <h3 className="text-xs font-extrabold text-amber-400 flex items-center gap-1"><Scissors className="w-4 h-4" /> ✊✋✌️ Rock Paper Scissors — Best of 3</h3>
+                  <span className="text-[10px] font-black text-blue-300 bg-black/40 px-2.5 py-0.5 rounded-full">{rpsMeWins} - {rpsOppWins}</span>
+                </div>
+                <div className="flex justify-center items-center gap-4 bg-[#06060c] rounded-2xl py-4 border border-white/5">
+                  <div className="text-center"><p className={`text-5xl ${rpsFighting ? 'animate-bounce' : ''}`}>{rpsMe === 'Rock' ? '✊' : rpsMe === 'Paper' ? '✋' : rpsMe === 'Scissors' ? '✌️' : '❓'}</p><p className="text-[10px] text-slate-400 font-bold mt-1">YOU ({rpsMeWins})</p></div>
+                  <p className="text-lg font-black text-red-400">⚔️</p>
+                  <div className="text-center"><p className={`text-5xl ${rpsFighting ? 'animate-bounce' : ''}`}>{rpsOpp === 'Rock' ? '✊' : rpsOpp === 'Paper' ? '✋' : rpsOpp === 'Scissors' ? '✌️' : '❓'}</p><p className="text-[10px] text-slate-400 font-bold mt-1">HOUSE ({rpsOppWins})</p></div>
+                </div>
+                {rpsResult && <p className="text-xs text-center font-black text-amber-300">{rpsResult}</p>}
+                <div className="grid grid-cols-3 gap-2">
+                  {['Rock', 'Paper', 'Scissors'].map((c) => (
+                    <button key={c} onClick={() => playRPS(c)} className="bg-[#06060c] border border-slate-700 hover:border-amber-500 hover:scale-105 transition py-3 rounded-xl text-2xl">
+                      {c === 'Rock' ? '✊' : c === 'Paper' ? '✋' : '✌️'}
+                      <p className="text-[10px] font-bold">{c}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="zenith-card rounded-3xl p-4 space-y-3 text-center bg-gradient-to-br from-purple-950/50 to-[#0a0a14] border border-purple-500/25">
+                <h3 className="text-xs font-extrabold text-amber-400 flex items-center justify-center gap-1"><Sparkles className="w-4 h-4" /> 🎡 Spin & Win — High Stakes Wheel</h3>
+                <div className="relative w-36 h-36 mx-auto">
+                  <div className="absolute -top-1 left-1/2 -translate-x-1/2 z-10 text-2xl">▼</div>
+                  <div className="w-36 h-36 rounded-full border-4 border-amber-400 overflow-hidden shadow-[0_0_25px_rgba(251,191,36,0.5)] transition-transform duration-[1600ms] ease-out" style={{ transform: `rotate(${spinDeg}deg)`, background: 'conic-gradient(#f59e0b 0 45deg, #7c3aed 45deg 90deg, #ef4444 90deg 135deg, #10b981 135deg 180deg, #3b82f6 180deg 225deg, #ec4899 225deg 270deg, #f59e0b 270deg 315deg, #111 315deg 360deg)' }}>
+                    <div className="absolute inset-0 flex items-center justify-center"><div className="w-12 h-12 bg-white rounded-full flex items-center justify-center text-2xl font-black shadow">⭐</div></div>
+                  </div>
+                </div>
+                <p className="text-xl font-black text-amber-300">{spinning ? 'Spinning... 🎡' : spinResult !== null ? (spinResult === 0 ? '😢 Empty Slot (0 pts)' : `🎉 +${Math.round(spinResult * gradeCfg.rewardMult)} Zenith Coins!`) : 'Tap Spin!'}</p>
+                <button onClick={playSpin} disabled={spinning} className="w-full zenith-royal py-2.5 rounded-xl text-xs font-extrabold disabled:opacity-50">{spinning ? 'Spinning...' : '🎡 Spin Now!'}</button>
+              </div>
+
+              <div className="zenith-card rounded-3xl p-4 space-y-3 bg-gradient-to-br from-pink-950/50 to-[#0a0a14] border border-pink-500/25">
+                <div className="flex justify-between items-center">
+                  <h3 className="text-xs font-extrabold text-amber-400 flex items-center gap-1"><Brain className="w-4 h-4" /> 🧠 Memory Match — Move Limit!</h3>
+                  <button onClick={resetMemory} className="text-[10px] bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg font-bold">Reset</button>
+                </div>
+                <p className={`text-[11px] font-bold ${memoryMoves >= gradeCfg.memoryMaxMoves - 3 ? 'text-red-400' : 'text-slate-300'}`}>
+                  Moves: {memoryMoves} / {gradeCfg.memoryMaxMoves} max • Clear board = +{Math.round(30 * gradeCfg.rewardMult)} Coins
+                </p>
+                <div className="grid grid-cols-4 gap-2">
+                  {memoryCards.map((c) => {
+                    const isUp = flipped.includes(c.id) || matched.includes(c.id);
+                    return (
+                      <button
+                        key={c.id}
+                        onClick={() => flipCard(c.id)}
+                        className={`h-14 rounded-xl text-2xl transition-all ${
+                          matched.includes(c.id)
+                            ? 'bg-emerald-500/80 border border-emerald-300 scale-95'
+                            : isUp
+                            ? 'bg-amber-400 scale-100'
+                            : 'bg-gradient-to-br from-purple-600 to-fuchsia-700 hover:scale-105'
+                        }`}
+                      >
+                        {isUp ? c.emoji : '✨'}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+                            <div className="zenith-card rounded-3xl p-4 space-y-3 text-center bg-gradient-to-br from-emerald-950/50 to-[#0a0a14] border border-emerald-500/25">
                 <h3 className="text-xs font-extrabold text-amber-400 flex items-center justify-center gap-1"><Zap className="w-4 h-4" /> ⚡ Speed Tap — 10 Sec Challenge!</h3>
                 <p className="text-4xl font-black text-white">{tapCount} <span className="text-sm text-slate-400">/ {gradeCfg.tapTarget} target</span></p>
                 <p className="text-xs font-bold text-amber-300">Time: {tapTime}s {tapActive ? '— TAP FAST!' : ''}</p>
@@ -984,7 +1154,7 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
                     👆 TAP ME!
                   </button>
                 )}
-                <p className="text-[10px] text-slate-400">Hit {gradeCfg.tapTarget}+ taps in 10s = +{Math.round(20 * gradeCfg.rewardMult)} Points!</p>
+                <p className="text-[10px] text-slate-400">Hit {gradeCfg.tapTarget}+ taps in 10s = +{Math.round(20 * gradeCfg.rewardMult)} Zenith Coins!</p>
               </div>
 
               <div className="zenith-card rounded-3xl p-4 space-y-3 text-center bg-gradient-to-br from-amber-950/50 to-[#0a0a14] border border-amber-500/25">
@@ -993,7 +1163,7 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
                   <span className="text-[10px] font-black text-amber-300 bg-black/40 px-2.5 py-0.5 rounded-full">Streak: {hlStreak}/{gradeCfg.hlStreakTarget}</span>
                 </div>
                 <div className="w-20 h-28 mx-auto bg-gradient-to-b from-white to-slate-200 rounded-2xl flex items-center justify-center shadow-xl border-2 border-amber-400"><span className="text-4xl font-black text-black">{cardNum}</span></div>
-                <p className="text-xs text-slate-300">Guess {gradeCfg.hlStreakTarget} cards in a row to win +{Math.round(20 * gradeCfg.rewardMult)} pts!</p>
+                <p className="text-xs text-slate-300">Guess {gradeCfg.hlStreakTarget} cards in a row to win +{Math.round(20 * gradeCfg.rewardMult)} Zenith Coins!</p>
                 {higherLowerResult && <p className="text-xs font-bold text-amber-300">{higherLowerResult}</p>}
                 <div className="grid grid-cols-2 gap-2">
                   <button onClick={() => playHigherLower('higher')} className="bg-emerald-500 hover:bg-emerald-400 py-2.5 rounded-xl text-xs font-extrabold">▲ Higher</button>
@@ -1023,7 +1193,7 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
                     <button onClick={startReaction} className="w-full zenith-gold py-2.5 rounded-xl text-xs font-extrabold">Try Again</button>
                   </>
                 )}
-                <p className="text-[10px] text-slate-400">Under {gradeCfg.reactionMaxMs}ms = Lightning +{Math.round(20 * gradeCfg.rewardMult)} Points!</p>
+                <p className="text-[10px] text-slate-400">Under {gradeCfg.reactionMaxMs}ms = Lightning +{Math.round(20 * gradeCfg.rewardMult)} Zenith Coins!</p>
               </div>
             </>
           )}
@@ -1057,6 +1227,10 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
               </div>
             </>
           )}
+        </>
+      )}
     </div>
   );
 }
+
+
