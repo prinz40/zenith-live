@@ -110,7 +110,7 @@ const SIMON_COLORS = [
   { id: 3, name: "Rose", bg: "bg-rose-500", dim: "bg-rose-500/25 border-rose-500/40" },
 ];
 
-export default function PlayLounge({ currentUser, myProfile, refreshProfile, requireVip, onOpenChat }) {
+export default function PlayLounge({ currentUser, myProfile, refreshProfile, requireVip, onOpenChat, onOpenWallet }) {
   const [sessions, setSessions] = useState([]);
   const [activeGame, setActiveGame] = useState(null);
   const [gameTab, setGameTab] = useState('all');
@@ -762,13 +762,17 @@ export default function PlayLounge({ currentUser, myProfile, refreshProfile, req
             <p className="text-2xl font-black text-white mt-0.5">{soloPoints} <span className="text-xs font-bold">XP</span> • {soloScore} wins</p>
             <p className="text-[10px] text-white/85">Every win saves coins straight to your Wallet!</p>
           </div>
-          <div className="bg-black/35 backdrop-blur px-3 py-2 rounded-2xl border border-amber-300/30 text-right shrink-0">
+                    <button
+            type="button"
+            onClick={() => onOpenWallet && onOpenWallet()}
+            className="bg-black/35 hover:bg-black/50 active:scale-95 transition backdrop-blur px-3 py-2 rounded-2xl border border-amber-300/40 text-right shrink-0 cursor-pointer"
+          >
             <p className="text-[9px] font-black uppercase tracking-wider text-amber-300 flex items-center justify-end gap-1">
-              <Wallet className="w-3 h-3" /> Wallet Coins
+              <Wallet className="w-3 h-3" /> Wallet Coins →
             </p>
             <p className="text-xl font-black text-white">🪙 {walletCoins}</p>
-            <p className="text-[9px] text-emerald-300 font-bold">{savingCoins ? 'Saving...' : 'Synced ✓'}</p>
-          </div>
+            <p className="text-[9px] text-emerald-300 font-bold">{savingCoins ? 'Saving...' : 'Tap to Open ✓'}</p>
+          </button>
         </div>
 
         <div className="space-y-1">
