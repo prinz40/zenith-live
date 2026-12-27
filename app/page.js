@@ -116,14 +116,158 @@ export default function ZenithLiveApp() {
       {authMessage && <div className="mx-4 mt-3 bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-3 rounded-xl">{authMessage}</div>}
       {activeTab !== 'feed' && (<button onClick={goHome} className="mx-4 mt-3 flex items-center gap-1 text-xs font-bold text-amber-400 bg-[#121224] border border-amber-500/20 px-3 py-2 rounded-xl w-fit"><ArrowLeft className="w-3.5 h-3.5" /> Back to Home / Feed</button>)}
       <main className="flex-1 p-4 space-y-4 pb-24">
-        {activeTab === 'discover' && (<>
-          <div className="space-y-2">
-            <div className="flex gap-2"><div className="relative flex-1"><Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" /><input type="text" placeholder="🔍 Search name, bio, country... Live Global Search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-[#121224] border border-slate-800 rounded-xl pl-9 pr-3 py-2.5 text-xs focus:outline-none focus:border-amber-500" /></div><button onClick={() => setShowFilters(!showFilters)} className="bg-[#121224] border border-amber-500/40 rounded-xl px-3 py-2.5 text-xs font-bold flex items-center gap-1 text-amber-300"><SlidersHorizontal className="w-4 h-4" /> Filters</button></div>
-            {showFilters && (<div className="bg-[#121224] border border-slate-700 rounded-2xl p-3 space-y-2"><div className="flex gap-2"><select value={countryFilter} onChange={(e) => setCountryFilter(e.target.value)} className="flex-1 bg-[#06060c] border border-slate-700 rounded-xl px-2 py-2 text-xs font-bold text-amber-300">{COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}</select><select value={minAge} onChange={(e) => setMinAge(e.target.value)} className="bg-[#06060c] border border-slate-700 rounded-xl px-2 py-2 text-xs">{[18,21,25,30,35,40].map(a => <option key={a} value={a}>Age {a}+</option>)}</select><select value={maxAge} onChange={(e) => setMaxAge(e.target.value)} className="bg-[#06060c] border border-slate-700 rounded-xl px-2 py-2 text-xs">{[25,30,35,40,50,60,99].map(a => <option key={a} value={a}>Up to {a}</option>)}</select></div><div className="flex gap-2 flex-wrap"><button onClick={() => setVerifiedOnly(!verifiedOnly)} className={`px-3 py-1.5 rounded-full text-[10px] font-bold ${verifiedOnly ? 'bg-sky-500 text-white' : 'bg-slate-800 text-slate-300'}`}>✓ Verified Only</button><button onClick={() => setVipOnly(!vipOnly)} className={`px-3 py-1.5 rounded-full text-[10px] font-bold ${vipOnly ? 'zenith-gold' : 'bg-slate-800 text-slate-300'}`}>👑 VIP Only</button><button onClick={() => setOnlineOnly(!onlineOnly)} className={`px-3 py-1.5 rounded-full text-[10px] font-bold ${onlineOnly ? 'bg-emerald-500 text-white' : 'bg-slate-800 text-slate-300'}`}>● Online Only</button><button onClick={() => { setSearchQuery(''); setCountryFilter('All Countries'); setMinAge(18); setMaxAge(60); setVerifiedOnly(false); setVipOnly(false); setOnlineOnly(false); }} className="px-3 py-1.5 rounded-full text-[10px] font-bold bg-red-500/20 text-red-300">Clear All</button></div></div>)}
-            <p className="text-[10px] text-slate-400">{searching ? '🔍 Searching globally...' : `🌍 ${users.length} members found — Live Global Search`}</p>
+                {activeTab === 'discover' && (<>
+          <div className="space-y-2.5">
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                <input
+                  type="text"
+                  placeholder="🔍 Search name, bio, country... Live Global Search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full bg-[#121224] border border-slate-800 rounded-xl pl-9 pr-3 py-2.5 text-xs focus:outline-none focus:border-amber-500"
+                />
+              </div>
+              <button
+                onClick={() => setShowFilters(!showFilters)}
+                className={`border rounded-xl px-3 py-2.5 text-xs font-bold flex items-center gap-1 transition ${
+                  showFilters ? 'zenith-gold border-amber-400' : 'bg-[#121224] border-amber-500/40 text-amber-300'
+                }`}
+              >
+                <SlidersHorizontal className="w-4 h-4" /> Filters
+              </button>
+            </div>
+
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {[
+                { label: '🌍 All', action: () => { setCountryFilter('All Countries'); setVipOnly(false); setVerifiedOnly(false); }, active: countryFilter === 'All Countries' && !vipOnly && !verifiedOnly },
+                { label: '👑 VIPs', action: () => setVipOnly(!vipOnly), active: vipOnly },
+                { label: '✓ Verified', action: () => setVerifiedOnly(!verifiedOnly), active: verifiedOnly },
+                { label: '🇳🇬 Nigeria', action: () => setCountryFilter(countryFilter === 'Nigeria' ? 'All Countries' : 'Nigeria'), active: countryFilter === 'Nigeria' },
+                { label: '🇬🇧 UK', action: () => setCountryFilter(countryFilter === 'United Kingdom' ? 'All Countries' : 'United Kingdom'), active: countryFilter === 'United Kingdom' },
+                { label: '🇺🇸 USA', action: () => setCountryFilter(countryFilter === 'United States' ? 'All Countries' : 'United States'), active: countryFilter === 'United States' },
+                { label: '🇬🇭 Ghana', action: () => setCountryFilter(countryFilter === 'Ghana' ? 'All Countries' : 'Ghana'), active: countryFilter === 'Ghana' },
+                { label: '🇿🇦 South Africa', action: () => setCountryFilter(countryFilter === 'South Africa' ? 'All Countries' : 'South Africa'), active: countryFilter === 'South Africa' },
+              ].map((pill) => (
+                <button
+                  key={pill.label}
+                  type="button"
+                  onClick={pill.action}
+                  className={`shrink-0 px-3 py-1.5 rounded-full text-[10px] font-extrabold border transition ${
+                    pill.active
+                      ? 'zenith-gold border-amber-300 shadow'
+                      : 'bg-[#121224] border-slate-800 text-slate-300 hover:border-amber-500/40'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+
+            {showFilters && (
+              <div className="bg-[#121224] border border-slate-700 rounded-2xl p-3 space-y-2.5">
+                <div className="flex gap-2">
+                  <select value={countryFilter} onChange={(e) => setCountryFilter(e.target.value)} className="flex-1 bg-[#06060c] border border-slate-700 rounded-xl px-2 py-2 text-xs font-bold text-amber-300">
+                    {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                  <select value={minAge} onChange={(e) => setMinAge(e.target.value)} className="bg-[#06060c] border border-slate-700 rounded-xl px-2 py-2 text-xs">
+                    {[18,21,25,30,35,40].map(a => <option key={a} value={a}>Age {a}+</option>)}
+                  </select>
+                  <select value={maxAge} onChange={(e) => setMaxAge(e.target.value)} className="bg-[#06060c] border border-slate-700 rounded-xl px-2 py-2 text-xs">
+                    {[25,30,35,40,50,60,99].map(a => <option key={a} value={a}>Up to {a}</option>)}
+                  </select>
+                </div>
+                <div className="flex gap-2 flex-wrap">
+                  <button onClick={() => setVerifiedOnly(!verifiedOnly)} className={`px-3 py-1.5 rounded-full text-[10px] font-bold ${verifiedOnly ? 'bg-sky-500 text-white' : 'bg-slate-800 text-slate-300'}`}>✓ Verified Only</button>
+                  <button onClick={() => setVipOnly(!vipOnly)} className={`px-3 py-1.5 rounded-full text-[10px] font-bold ${vipOnly ? 'zenith-gold' : 'bg-slate-800 text-slate-300'}`}>👑 VIP Only</button>
+                  <button onClick={() => setOnlineOnly(!onlineOnly)} className={`px-3 py-1.5 rounded-full text-[10px] font-bold ${onlineOnly ? 'bg-emerald-500 text-white' : 'bg-slate-800 text-slate-300'}`}>● Online Only</button>
+                  <button onClick={() => { setSearchQuery(''); setCountryFilter('All Countries'); setMinAge(18); setMaxAge(60); setVerifiedOnly(false); setVipOnly(false); setOnlineOnly(false); }} className="px-3 py-1.5 rounded-full text-[10px] font-bold bg-red-500/20 text-red-300">Clear All</button>
+                </div>
+              </div>
+            )}
+
+            <p className="text-[10px] text-slate-400">
+              {searching ? '🔍 Searching globally...' : `🌍 ${filteredUsers.length} members found — Tap card for full profile`}
+            </p>
           </div>
-          <div className="grid grid-cols-2 gap-3">{filteredUsers.length === 0 && (<div className="col-span-2 text-center py-8 text-xs text-slate-400">No members found yet — Try clearing filters or another country / name.</div>)}{filteredUsers.map((u) => (<div key={u.id} className="zenith-card rounded-2xl p-3 space-y-2 cursor-pointer" onClick={() => { setViewingUser(u)}
-        }><div className="flex items-center justify-between"><span className="text-[10px] font-bold text-emerald-400">● {u.country}</span>{u.is_vip && <Crown className="w-3.5 h-3.5 text-amber-400" />}</div><div className="relative w-fit">{u.avatar_url ? <img src={u.avatar_url} alt={u.full_name} className="w-12 h-12 rounded-full object-cover border border-amber-500/40" /> : <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center font-black text-amber-400">{(u.full_name||'Z')[0]}</div>}<span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#10101e] bg-emerald-400" /></div><div><p className="font-extrabold text-sm flex items-center gap-1 truncate">{u.full_name}, {u.age} {u.is_verified && <ShieldCheck className="w-3.5 h-3.5 text-sky-400 shrink-0" />}</p><p className="text-[10px] text-emerald-400 font-bold">● Online Now</p><p className="text-[11px] text-slate-300 line-clamp-2 mt-0.5">{u.bio}</p></div><div className="flex gap-1.5 pt-1"><button onClick={(e) => { e.stopPropagation(); requireVip(() => { setSelectedChatUser(u); setActiveTab('inbox'); }); }} className="flex-1 bg-slate-800 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1">{!isVip && <Lock className="w-3 h-3 text-amber-400" />} Chat</button><button onClick={(e) => { e.stopPropagation(); handleStartCall(u, 'video'); }} className="flex-1 zenith-royal py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1"><Video className="w-3 h-3" /> Call</button></div></div>))}</div></>)}
+
+          <div className="grid grid-cols-2 gap-3">
+            {filteredUsers.length === 0 && (
+              <div className="col-span-2 text-center py-8 text-xs text-slate-400 bg-[#10101e] rounded-2xl border border-slate-800">
+                No members found yet — Try clearing filters or another country / name.
+              </div>
+            )}
+            {filteredUsers.map((u) => (
+              <div
+                key={u.id}
+                onClick={() => setViewingUser(u)}
+                className={`zenith-card rounded-3xl overflow-hidden cursor-pointer transition hover:scale-[1.01] border {
+                  u.is_vip ? 'border-amber-400/50 shadow-[0_6px_20px_rgba(251,191,36,0.15)]' : 'border-white/10'
+                }`}
+              >
+                <div className="relative h-28 bg-gradient-to-br from-purple-900/60 via-slate-900 to-amber-900/40">
+                  {u.avatar_url ? (
+                    <img src={u.avatar_url} alt={u.full_name} className="w-full h-full object-cover object-top" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-3xl font-black text-amber-400">
+                      {(u.full_name || 'Z')[0]}
+                    </div>
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0d0d1a] via-transparent to-black/30" />
+
+                  <div className="absolute top-2 left-2 right-2 flex items-center justify-between">
+                    <span className="bg-black/70 backdrop-blur px-2 py-0.5 rounded-full text-[9px] font-bold text-emerald-400 flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> {u.country}
+                    </span>
+                    {u.is_vip && (
+                      <span className="zenith-gold px-1.5 py-0.5 rounded-full text-[9px] font-black flex items-center gap-0.5 shadow">
+                        <Crown className="w-2.5 h-2.5" /> VIP
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="p-3 space-y-2">
+                  <div>
+                    <p className="font-extrabold text-sm flex items-center gap-1 truncate text-white">
+                      {u.full_name}, {u.age}
+                      {u.is_verified && <ShieldCheck className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
+                    </p>
+                    <p className="text-[11px] text-slate-300 line-clamp-2 mt-0.5 min-h-[30px]">
+                      {u.bio || 'Ready to connect & play on Zenith Live!'}
+                    </p>
+                  </div>
+
+                  <div className="flex gap-1.5 pt-1">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        requireVip(() => {
+                          setSelectedChatUser(u);
+                          setActiveTab('inbox');
+                        });
+                      }}
+                      className="flex-1 bg-slate-800 hover:bg-slate-700 py-1.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1"
+                    >
+                      {!isVip && <Lock className="w-3 h-3 text-amber-400" />} Chat
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleStartCall(u, 'video');
+                      }}
+                      className="flex-1 zenith-royal py-1.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1"
+                    >
+                      <Video className="w-3 h-3" /> Call
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>)}
+        
                                                            {activeTab === 'feed' && <SocialHub currentUser={currentUser} myProfile={myProfile} requireVip={requireVip} onStartCall={handleStartCall} onOpenChat={handleOpenChat} onViewProfile={async (uid, name) => { const found = users.find((u) => u.id === uid); if (found) { setViewingUser(found); return; } const { data } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle(); setViewingUser(data || { id: uid, full_name: name || 'Zenith Member' }); }} />}
 
                 {activeTab === 'play' && <PlayLounge currentUser={currentUser} myProfile={myProfile} refreshProfile={refreshProfile} requireVip={requireVip} onOpenWallet={() => setActiveTab('wallet')} />}
