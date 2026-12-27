@@ -1,17 +1,30 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY || 'sb_publishable_tPNk6pueT2uirRnxouZjfw_k_iXco2w'
-);
-
 export async function POST(req) {
   try {
-    const { reference, userId, gateway, coinsToAdd, activateVip, amountFiat, txHash } = await req.json();
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseKey =
+      process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    if (!supabaseUrl || !supabaseKey) {
+      return NextResponse.json(
+        { ok: false, error: 'Supabase environment variables not configured' },
+        { status: 500 }
+      );
+    }
+
+    const supabaseAdmin = createClient(supabaseUrl, supabaseKey);
+
+    const { reference, userId, gateway, coinsToAdd, activateVip, amountFiat, txHash } =
+      await req.json();
 
     if (!userId || (!reference && !txHash)) {
-      return NextResponse.json({ ok: false, error: 'Missing payment details' }, { status: 400 });
+      return NextResponse.json(
+        { ok: false, error: 'Missing payment details' },
+        { status: 400 }
+      );
     }
 
     const finalRef = reference || `CRYPTO_${txHash}`;
@@ -19,17 +32,25 @@ export async function POST(req) {
     // Verify Paystack transaction strictly on the server
     if (gateway === 'paystack') {
       if (!process.env.PAYSTACK_SECRET_KEY) {
-        return NextResponse.json({ ok: false, error: 'Paystack server key not configured' }, { status: 500 });
+        return NextResponse.json(
+          { ok: false, error: 'Paystack server key not configured' },
+          { status: 500 }
+        );
       }
+
       const verifyRes = await fetch(
-        `https://paystack.co{encodeURIComponent(reference)}`,
+        `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
         {
           headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}` },
         }
       );
       const verifyData = await verifyRes.json();
+
       if (!verifyData.status || verifyData.data?.status !== 'success') {
-        return NextResponse.json({ ok: false, error: 'Paystack payment not verified' }, { status: 400 });
+        return NextResponse.json(
+          { ok: false, error: 'Paystack payment not verified' },
+          { status: 400 }
+        );
       }
     }
 
@@ -41,7 +62,10 @@ export async function POST(req) {
       .single();
 
     if (profileErr || !profile) {
-      return NextResponse.json({ ok: false, error: 'User profile not found' }, { status: 404 });
+      return NextResponse.json(
+        { ok: false, error: 'User profile not found' },
+        { status: 404 }
+      );
     }
 
     // Prevent duplicate reference reuse
@@ -52,7 +76,10 @@ export async function POST(req) {
       .maybeSingle();
 
     if (existing) {
-      return NextResponse.json({ ok: false, error: 'Payment reference already credited' }, { status: 409 });
+      return NextResponse.json(
+        { ok: false, error: 'Payment reference already credited' },
+        { status: 409 }
+      );
     }
 
     // Only credit immediately for verified Paystack payments; hold Crypto until admin review
