@@ -105,7 +105,8 @@ export default function ZenithLiveApp() {
     try { const blob = await (await fetch(verifySelfie)).blob(); const path = `${currentUser.id}/verify-${Date.now()}.jpg`; const { error: upErr } = await supabase.storage.from('zenith-media').upload(path, blob, { upsert: true }); if (upErr) throw upErr; const { data } = supabase.storage.from('zenith-media').getPublicUrl(path); const { error } = await supabase.from('selfie_verifications').insert({ user_id: currentUser.id, full_name: myProfile?.full_name || fullName, age: myProfile?.age || Number(age) || 22, selfie_url: data.publicUrl, status: 'pending' }); if (error) throw error; closeVerify(); setAuthMessage('✅ Live Selfie submitted! Founder will review it and give you Verified Badge.'); } catch (e) { setAuthMessage('Verification failed: ' + e.message); } finally { setVerifySubmitting(false); }
   };
   const filteredUsers = users;
-    const isFounder = currentUser?.email?.toLowerCase() === FOUNDER_EMAIL.toLowerCase();
+    const isFounder = [currentUser?.email, myProfile?.email].some((e) => e?.trim().toLowerCase() === 'adelowokellyt@gmail.com');
+  
   return (
 <div className="min-h-[100dvh] flex flex-col bg-[#06060c] text-white w-full">
       <header className="sticky top-0 z-30 bg-[#06060c]/95 backdrop-blur border-b-2 border-amber-500/40 px-4 py-3 flex items-center justify-between">
