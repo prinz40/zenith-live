@@ -22,7 +22,40 @@ export default function UserProfileModal({
   const [followersCount, setFollowersCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
   const [zoomImage, setZoomImage] = useState(null);
-
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [reportCategory, setReportCategory] = useState('Fake Profile / Impersonation');
+  const [reportReason, setReportReason] = useState('');
+  const [reportSubmitting, setReportSubmitting] = useState(false);
+  const [reportSentMsg, setReportSentMsg] = useState('');
+  const handleReportUser = async (e) => {
+    e.preventDefault();
+    if (!currentUser) {
+      if (onRequireAuth) onRequireAuth();
+      return;
+    }
+    setReportSubmitting(true);
+    try {
+      const { error } = await supabase.from('user_reports').insert({
+        reporter_id: currentUser.id,
+        reported_user_id: user.id,
+        category: reportCategory,
+        reason: reportReason.trim() || `${reportCategory} reported on ${user.full_name || 'member'}'s profile`,
+        status: 'pending',
+      });
+      if (error) throw error;
+      setReportSentMsg('✅ Report submitted to Founder Safety Team.');
+      setReportReason('');
+      setTimeout(() => {
+        setShowReportModal(false);
+        setReportSentMsg('');
+      }, 1500);
+    } catch (err) {
+      setReportSentMsg('Could not submit report: ' + err.message);
+    } finally {
+      setReportSubmitting(false);
+    }
+  };
+  
   useEffect(() => {
     if (!user?.id) return;
     fetchUserProfileData();
@@ -184,6 +217,16 @@ export default function UserProfileModal({
                   <Video className="w-4 h-4" />Call
                 </button>
               </div>
+                                 <button
+                type="button"
+                onClick={() => {
+                  if (!currentUser) { if (onRequireAuth) onRequireAuth(); return; }
+                  setShowReportModal(true);
+                }}
+                className="w-full mt-2 py-2 rounded-xl bg-rose-950/50 border border-rose-500/30 text-rose-300 hover:bg-rose-900/50 text-xs font-extrabold flex items-center justify-center gap-1.5"
+              >
+                🚩 Report User
+              </button> 
             )}
           </div>
         </div>
@@ -302,6 +345,48 @@ export default function UserProfileModal({
           <img src={zoomImage} alt="Full view" className="max-w-full max-h-full object-contain rounded-xl" />
         </div>
       )}
+      {showReportModal && (
+        <div onClick={() => setShowReportModal(false)} className="fixed inset-0 z-50 bg-black/85 backdrop-blur flex items-center justify-center p-4">
+          <form onSubmit={handleReportUser} onClick={(e) => e.stopPropagation()} className="w-full max-w-md bg-[#10101e] border border-rose-500/40 rounded-3xl p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="font-black text-rose-400 text-sm">🚩 Report {user.full_name || 'Member'}</h3>
+              <button type="button" onClick={() => setShowReportModal(false)} className="p-1.5 rounded-full bg-white/10">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-400">Help keep Zenith Live safe globally. Reports go directly to the Founder Safety Team.</p>
+            {reportSentMsg && <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold">{reportSentMsg}</div>}
+            <select
+              value={reportCategory}
+              onChange={(e) => setReportCategory(e.target.value)}
+              className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white"
+            >
+              <option value="Fake Profile / Impersonation">Fake Profile / Impersonation</option>
+              <option value="Underage / Minor (Under 18)">Underage / Minor (Under 18)</option>
+              <option value="Scam / Asking for Money">Scam / Asking for Money</option>
+              <option value="Nudity / Explicit Content">Nudity / Explicit Content</option>
+              <option value="Harassment / Hate Speech">Harassment / Hate Speech</option>
+              <option value="Spam / External Solicitation">Spam / External Solicitation</option>
+            </select>
+            <textarea
+              rows={3}
+              placeholder="Add extra details (optional)..."
+              value={reportReason}
+              onChange={(e) => setReportReason(e.target.value)}
+              className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white"
+            />
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setShowReportModal(false)} className="flex-1 py-2.5 rounded-xl bg-slate-800 text-xs font-bold">
+                Cancel
+              </button>
+              <button type="submit" disabled={reportSubmitting} className="flex-1 py-2.5 rounded-xl bg-rose-600 text-xs font-extrabold text-white">
+                {reportSubmitting ? 'Submitting...' : 'Submit Report'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+      
     </div>
   );
 }
