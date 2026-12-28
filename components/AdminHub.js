@@ -85,12 +85,13 @@ export default function AdminHub({ currentUser, users, refreshUsers }) {
     setBusy(false);
   };
 
-  if (currentUser?.email !== FOUNDER_EMAIL) {
+  if (currentUser?.email?.toLowerCase() !== FOUNDER_EMAIL.toLowerCase()) {
     return <div className="text-center py-10 text-xs text-rose-400 font-bold">Restricted: Founder Access Only.</div>;
   }
 
   const updateTxStatus = async (tx) => {
-    const action = tx.status === 'pending' ? 'completed' : tx.status;
+    const isPending = tx.status === 'pending' || tx.status === 'pending_review';
+    const action = isPending ? 'completed' : tx.status;
     if (
       !confirm(
         `Approve this transaction?\n\n${tx.type} • ${tx.note}\nAmount: ${tx.amount_coins}c • ${tx.amount_fiat}\n\nFor CASH-OUT: This will DEDUCT 500c from user after you confirm.\nFor CRYPTO: This will CREDIT coins + VIP after you confirm.\n\nContinue?`
@@ -110,13 +111,14 @@ export default function AdminHub({ currentUser, users, refreshUsers }) {
           .eq('id', tx.user_id);
         if (deductError) throw deductError;
       }
-      if (tx.type === 'crypto_pending' || tx.type === 'topup_pending') {
+      if (tx.type === 'crypto_pending' || tx.type === 'topup_pending' || tx.status === 'pending_review') {
         const { data: profile } = await supabase.from('profiles').select('coins').eq('id', tx.user_id).single();
-        const coinsToAdd = Math.abs(tx.amount_coins || 0) || 100;
-        await supabase
-          .from('profiles')
-          .update({ coins: (profile?.coins || 0) + coinsToAdd, is_vip: true })
-          .eq('id', tx.user_id);
+        const updates = {};
+        if (tx.amount_coins > 0) updates.coins = (profile?.coins || 0) + Math.abs(tx.amount_coins);
+        if (tx.type === 'vip_upgrade' || tx.type === 'crypto_pending') updates.is_vip = true;
+        if (Object.keys(updates).length > 0) {
+          await supabase.from('profiles').update(updates).eq('id', tx.user_id);
+        }
       }
       const { error } = await supabase.from('transactions').update({ status: action }).eq('id', tx.id);
       if (error) throw error;
@@ -217,16 +219,16 @@ export default function AdminHub({ currentUser, users, refreshUsers }) {
   const vipCount = users.filter((u) => u.is_vip).length;
   const totalCoins = users.reduce((sum, u) => sum + (u.coins || 0), 0);
   const verifiedCount = users.filter((u) => u.is_verified).length;
-  const pendingTxCount = allTxs.filter((t) => t.status === 'pending').length;
+    const isPendingTx = (t) => t.status === 'pending' || t.status === 'pending_review';
+  const pendingTxCount = allTxs.filter(isPendingTx).length;
   const pendingVerifyCount = verifyQueue.filter((v) => v.status === 'pending').length;
 
   const filteredTxs = allTxs.filter((t) => {
-    if (txFilter === 'pending') return t.status === 'pending';
+    if (txFilter === 'pending') return isPendingTx(t);
     if (txFilter === 'cashout') return t.type === 'cashout_request';
-    if (txFilter === 'crypto') return t.type?.includes('crypto') || t.type?.includes('topup');
+    if (txFilter === 'crypto') return t.type?.includes('crypto') || t.type?.includes('topup') || t.payment_ref?.startsWith('CRYPTO_');
     return true;
   });
-
   const filteredUsers = users.filter((u) => {
     const matchText =
       (u.full_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
