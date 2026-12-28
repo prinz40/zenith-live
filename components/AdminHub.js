@@ -85,10 +85,10 @@ export default function AdminHub({ currentUser, users, refreshUsers }) {
     setBusy(false);
   };
 
-    const isFounderEmail = !currentUser?.email || currentUser.email.trim().toLowerCase() === FOUNDER_EMAIL.trim().toLowerCase();
-  if (!isFounderEmail) {
-    return <div className="text-center py-10 text-xs text-rose-400 font-bold">Restricted: Founder Access Only.</div>;
-  }
+    const isFounderEmail = !currentUser?.email || currentUser.email.trim().toLowerCase() === 'adelowokellyt@gmail.com';
+if (!isFounderEmail) {
+  return <div className="text-center py-10 text-xs text-rose-400 font-bold">Restricted: Founder Access Only ({currentUser?.email}).</div>;
+}
 
   const updateTxStatus = async (tx) => {
     const isPending = tx.status === 'pending' || tx.status === 'pending_review';
