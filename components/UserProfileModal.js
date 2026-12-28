@@ -196,6 +196,7 @@ export default function UserProfileModal({
             </div>
 
             {!isOwnProfile && (
+              <>
               <div className="grid grid-cols-3 gap-2 mt-4">
                 <button
                   onClick={handleToggleFollow}
@@ -227,6 +228,7 @@ export default function UserProfileModal({
               >
                 🚩 Report User
               </button> 
+              </>
             )}
           </div>
         </div>
