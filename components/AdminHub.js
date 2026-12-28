@@ -85,7 +85,8 @@ export default function AdminHub({ currentUser, users, refreshUsers }) {
     setBusy(false);
   };
 
-  if (currentUser?.email?.toLowerCase() !== FOUNDER_EMAIL.toLowerCase()) {
+    const isFounderEmail = !currentUser?.email || currentUser.email.trim().toLowerCase() === FOUNDER_EMAIL.trim().toLowerCase();
+  if (!isFounderEmail) {
     return <div className="text-center py-10 text-xs text-rose-400 font-bold">Restricted: Founder Access Only.</div>;
   }
 
