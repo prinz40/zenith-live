@@ -6,7 +6,7 @@ import {
   BadgeCheck, Search, Gift, Coins, RefreshCw, Copy, Eye, X, Megaphone, Clock
 } from 'lucide-react';
 
-export const FOUNDER_EMAIL = 'adelowokelly1@gmail.com';
+export const FOUNDER_EMAIL = 'adelowokellyt@gmail.com';
 
 export default function AdminHub({ currentUser, users, refreshUsers }) {
   const [allTxs, setAllTxs] = useState(new Array());
