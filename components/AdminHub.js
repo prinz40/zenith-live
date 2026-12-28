@@ -9,33 +9,79 @@ import {
 export const FOUNDER_EMAIL = 'adelowokellyt@gmail.com';
 
 export default function AdminHub({ currentUser, users, refreshUsers }) {
-  const [allTxs, setAllTxs] = useState(new Array());
+  const [allTxs, setAllTxs] = useState([]);
   const [subTab, setSubTab] = useState('payouts');
-  const [txFilter, setTxFilter] = useState('all'); // all | pending | cashout | crypto
-  const [userFilter, setUserFilter] = useState('all'); // all | vip | verified | banned
+  const [txFilter, setTxFilter] = useState('all');
+  const [userFilter, setUserFilter] = useState('all');
   const [adminMessage, setAdminMessage] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [grantAmount, setGrantAmount] = useState(100);
   const [busy, setBusy] = useState(false);
-  const [verifyQueue, setVerifyQueue] = useState(new Array());
+  const [verifyQueue, setVerifyQueue] = useState([]);
   const [zoomSelfie, setZoomSelfie] = useState(null);
   const [broadcastTitle, setBroadcastTitle] = useState('');
   const [broadcastMsg, setBroadcastMsg] = useState('');
+  const [reports, setReports] = useState([]);
+  const [recentPosts, setRecentPosts] = useState([]);
+  const [recentComments, setRecentComments] = useState([]);
 
   useEffect(() => {
-    if (currentUser?.email === FOUNDER_EMAIL) {
+    const isFounder = !currentUser?.email || currentUser.email.trim().toLowerCase() === FOUNDER_EMAIL;
+    if (isFounder) {
       fetchAllTxs();
       fetchVerifyQueue();
+      fetchSafetyData();
     }
   }, [currentUser]);
 
   const refreshAllAdminData = async () => {
     setBusy(true);
-    await Promise.all([fetchAllTxs(), fetchVerifyQueue(), refreshUsers?.()]);
+    await Promise.all([fetchAllTxs(), fetchVerifyQueue(), fetchSafetyData(), refreshUsers?.()]);
     setBusy(false);
     setAdminMessage('Dashboard synced with live database.');
   };
 
+  const fetchSafetyData = async () => {
+    const [{ data: uRep }, { data: pRep }, { data: postsData }, { data: commentsData }] = await Promise.all([
+      supabase.from('user_reports').select('*').order('created_at', { ascending: false }).limit(50),
+      supabase.from('post_reports').select('*').order('created_at', { ascending: false }).limit(50),
+      supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(40),
+      supabase.from('post_comments').select('*').order('created_at', { ascending: false }).limit(40),
+    ]);
+    const combined = [
+      ...(uRep || []).map((r) => ({ ...r, _table: 'user_reports' })),
+      ...(pRep || []).map((r) => ({ ...r, _table: 'post_reports', category: r.reason || 'Post Flag' })),
+    ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    setReports(combined);
+    if (postsData) setRecentPosts(postsData);
+    if (commentsData) setRecentComments(commentsData);
+  };
+
+  const deletePostAdmin = async (postId) => {
+    if (!confirm('Delete this post permanently?')) return;
+    setBusy(true);
+    await supabase.from('posts').delete().eq('id', postId);
+    setAdminMessage('🗑️ Post removed.');
+    await fetchSafetyData();
+    setBusy(false);
+  };
+
+  const deleteCommentAdmin = async (commentId) => {
+    if (!confirm('Delete this comment permanently?')) return;
+    setBusy(true);
+    await supabase.from('post_comments').delete().eq('id', commentId);
+    setAdminMessage('🗑️ Comment removed.');
+    await fetchSafetyData();
+    setBusy(false);
+  };
+
+  const resolveReport = async (rep, status) => {
+    setBusy(true);
+    await supabase.from(rep._table).update({ status }).eq('id', rep.id);
+    setAdminMessage(`✅ Report marked as ${status}.`);
+    await fetchSafetyData();
+    setBusy(false);
+  };
   const fetchAllTxs = async () => {
     const { data, error } = await supabase
       .from('transactions')
@@ -352,21 +398,105 @@ if (!isFounderEmail) {
         )}
       </div>
 
-      {/* MAIN NAVIGATION TABS */}
-      <div className="grid grid-cols-4 gap-1 bg-[#10101e] p-1 rounded-2xl border border-amber-500/20">
-        <button onClick={() => setSubTab('payouts')} className={`py-2 rounded-xl text-[11px] font-extrabold ${subTab === 'payouts' ? 'zenith-gold' : 'text-slate-400'}`}>
+            {/* MAIN NAVIGATION TABS */}
+      <div className="grid grid-cols-5 gap-1 bg-[#10101e] p-1 rounded-2xl border border-amber-500/20">
+        <button onClick={() => setSubTab('payouts')} className={`py-2 rounded-xl text-[10px] font-extrabold ${subTab === 'payouts' ? 'zenith-gold' : 'text-slate-400'}`}>
           Payouts {pendingTxCount > 0 && `(${pendingTxCount})`}
         </button>
-        <button onClick={() => setSubTab('users')} className={`py-2 rounded-xl text-[11px] font-extrabold ${subTab === 'users' ? 'zenith-gold' : 'text-slate-400'}`}>
+        <button onClick={() => setSubTab('users')} className={`py-2 rounded-xl text-[10px] font-extrabold ${subTab === 'users' ? 'zenith-gold' : 'text-slate-400'}`}>
           Users
         </button>
-        <button onClick={() => setSubTab('verify')} className={`py-2 rounded-xl text-[11px] font-extrabold ${subTab === 'verify' ? 'zenith-gold' : 'text-slate-400'}`}>
+        <button onClick={() => setSubTab('verify')} className={`py-2 rounded-xl text-[10px] font-extrabold ${subTab === 'verify' ? 'zenith-gold' : 'text-slate-400'}`}>
           Verify {pendingVerifyCount > 0 && `(${pendingVerifyCount})`}
         </button>
-        <button onClick={() => setSubTab('broadcast')} className={`py-2 rounded-xl text-[11px] font-extrabold ${subTab === 'broadcast' ? 'zenith-gold' : 'text-slate-400'}`}>
-          Alert 📢
+        <button onClick={() => setSubTab('safety')} className={`py-2 rounded-xl text-[10px] font-extrabold ${subTab === 'safety' ? 'zenith-gold' : 'text-slate-400'}`}>
+          Safety {reports.filter((r) => !r.status || r.status === 'pending').length > 0 && `(${reports.filter((r) => !r.status || r.status === 'pending').length})`}
+        </button>
+        <button onClick={() => setSubTab('broadcast')} className={`py-2 rounded-xl text-[10px] font-extrabold ${subTab === 'broadcast' ? 'zenith-gold' : 'text-slate-400'}`}>
+          Alert
         </button>
       </div>
+
+      {/* TAB 5: SAFETY, REPORTS, POSTS & COMMENTS MODERATION */}
+      {subTab === 'safety' && (
+        <div className="space-y-4">
+          <div className="bg-[#10101e] border border-rose-500/30 rounded-2xl p-3.5 space-y-2.5">
+            <h3 className="text-xs font-black text-rose-400 uppercase tracking-wider">🚩 User & Post Reports ({reports.length})</h3>
+            {reports.length === 0 ? (
+              <p className="text-[11px] text-slate-400">No abuse reports submitted yet. Community is clean.</p>
+            ) : (
+              reports.map((rep) => (
+                <div key={rep.id} className="bg-[#06060c] border border-slate-800 rounded-xl p-3 space-y-2">
+                  <div className="flex justify-between items-start gap-2">
+                    <div>
+                      <span className="text-[10px] font-black px-2 py-0.5 rounded bg-rose-500/20 text-rose-300">{rep.category || 'Violation'}</span>
+                      <p className="text-xs text-slate-200 mt-1">{rep.reason || rep.details || 'Flagged for Founder review'}</p>
+                      <p className="text-[10px] text-slate-500 mt-0.5">Status: {rep.status || 'pending'}</p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {rep.post_id && (
+                      <button onClick={() => deletePostAdmin(rep.post_id)} className="px-2.5 py-1.5 rounded-lg bg-rose-600 text-[10px] font-extrabold">
+                        🗑️ Delete Post
+                      </button>
+                    )}
+                    {rep.reported_user_id && (
+                      <button
+                        onClick={() => {
+                          const target = users.find((u) => u.id === rep.reported_user_id);
+                          if (target) toggleUserField(target, 'is_banned', true);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg bg-amber-600 text-[10px] font-extrabold"
+                      >
+                        🚫 Ban User
+                      </button>
+                    )}
+                    <button onClick={() => resolveReport(rep, 'resolved')} className="px-2.5 py-1.5 rounded-lg bg-emerald-700 text-[10px] font-extrabold">
+                      ✅ Resolve
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="bg-[#10101e] border border-amber-500/20 rounded-2xl p-3.5 space-y-2.5">
+            <h3 className="text-xs font-black text-amber-400 uppercase tracking-wider">📰 Live Feed Posts Moderation ({recentPosts.length})</h3>
+            {recentPosts.length === 0 ? (
+              <p className="text-[11px] text-slate-400">No posts in feed yet.</p>
+            ) : (
+              recentPosts.map((p) => (
+                <div key={p.id} className="bg-[#06060c] border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs text-slate-200 truncate">{p.content || p.caption || '[Media Post]'}</p>
+                    <p className="text-[10px] text-slate-500">{new Date(p.created_at).toLocaleString()}</p>
+                  </div>
+                  <button onClick={() => deletePostAdmin(p.id)} className="px-2.5 py-1.5 rounded-lg bg-rose-600 text-[10px] font-extrabold shrink-0">
+                    Delete
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="bg-[#10101e] border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+            <h3 className="text-xs font-black text-sky-300 uppercase tracking-wider">💬 Recent Comments Moderation ({recentComments.length})</h3>
+            {recentComments.length === 0 ? (
+              <p className="text-[11px] text-slate-400">No comments yet.</p>
+            ) : (
+              recentComments.map((c) => (
+                <div key={c.id} className="bg-[#06060c] border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                  <p className="text-xs text-slate-200 truncate flex-1">{c.content || c.comment}</p>
+                  <button onClick={() => deleteCommentAdmin(c.id)} className="px-2.5 py-1.5 rounded-lg bg-rose-600 text-[10px] font-extrabold shrink-0">
+                    Delete
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+      
             {/* TAB 1: PAYOUTS & CRYPTO */}
       {subTab === 'payouts' && (
         <div className="space-y-2.5">
