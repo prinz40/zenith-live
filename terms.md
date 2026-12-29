@@ -1,32 +1,47 @@
-# ZENITH LIVE — Terms of Service
-Last updated: 2026 • 18+ Only
+# Terms of Service — Zenith Live Global Connect & Play
 
-## 1. Eligibility
-You must be 18 years or older to join Zenith Live. You must verify with a real selfie + ID check if asked. Underage accounts will be banned immediately.
+**Last Updated:** December 2026  
+**Contact & Support:** zenithlive2026@gmail.com
 
-## 2. Your Account
-You are responsible for your account. Do not share your password. Do not create fake, duplicate, or impersonation accounts.
+Welcome to **Zenith Live Global Connect & Play** ("Zenith Live," "we," "our," or "us"). By accessing or using our web application (`https://vercel.app`), you agree to comply with and be bound by these Terms of Service.
 
-## 3. Community Rules — ZERO TOLERANCE
-No nudity, explicit content, sexual solicitation, harassment, hate, scam, fraud, or underage content. No sharing personal contact info of others. Breaking this = instant ban, no warning.
+---
 
-## 4. Content You Post
-You own your photos / posts, but you give Zenith Live permission to show them in Feed / Discover while your account is active. You must only post content you own.
+## 1. Eligibility (18+ Only)
+- You must be at least **18 years old** to create an account, livestream, purchase virtual items, or use any feature on Zenith Live.
+- By registering, you confirm that all profile and age information provided is accurate. Accounts found to belong to minors will be permanently terminated without refund.
 
-## 5. Coins & VIP
-Coins are for in-app use only (Chat, Calls, Games, Gifts). VIP unlocks Chat, Calls, Groups, Games.
-VIP payment is for activation. No refund after activation, unless Founder approves. Coins have no cash value and cannot be transferred outside the app.
+---
 
-## 6. Founder Rights
-Founder can remove any content, warn, suspend, or ban any account that breaks these Terms. Founder decisions are final.
+## 2. Community Standards & Acceptable Use
+Zenith Live is a moderated social networking, live-streaming, and interactive entertainment platform. Users strictly agree **not** to:
+- Post, stream, or share sexually explicit content, nudity, violence, hate speech, or illegal activities.
+- Impersonate other individuals, harass members, or engage in scams and fraudulent behavior.
+- Use automated bots or exploit platform features.
 
-## 7. Safety
-Zenith Live is a social community, not a dating guarantee. Meet people safely, never send money to strangers. Report scams to Founder.
+We actively moderate feeds, comments, and live streams, and reserve the right to remove content or ban accounts that violate these rules.
 
-## 8. Changes
-We may update these Terms. Continued use after update means you agree.
+---
 
-## 9. Contact
-For questions, appeals, or deletion, contact Founder inside the app.
+## 3. VIP Memberships & Virtual Coins (No Buyer Cash-Out)
+- **Digital Goods Only:** Zenith Coins and VIP Memberships are virtual digital items used exclusively within the Zenith Live application to unlock social features, play casual in-app games, and send virtual gifts to live-stream creators.
+- **No Cash Value for Buyers:** Purchased Zenith Coins and VIP upgrades have **no monetary value**, cannot be transferred to external wallets, and **cannot be redeemed or cashed out for real money** by buyers.
+- **Non-Refundable:** All payments processed via Paystack for VIP upgrades or coin top-ups are final and non-refundable once credited to your account, except where required by applicable law or in the event of a verified technical billing error.
 
-By joining Zenith Live, you agree to these Terms and our Privacy Policy.
+---
+
+## 4. Creator Live-Stream Gifting & Monetization
+- **Virtual Gifts:** Viewers may voluntarily spend Zenith Coins to send virtual gifts to content creators during live streams.
+- **Creator Earnings & Payouts:** Verified 18+ content creators receive a designated creator share from virtual gifts sent by their audience.
+- **Verification & Admin Review:** Only eligible, identity-verified creators who meet the minimum threshold may request a bank payout of earned creator gift balances. All payout requests undergo manual review by platform administration to prevent fraud and ensure compliance with Nigerian financial regulations.
+
+---
+
+## 5. Account Termination & Limitation of Liability
+- Zenith Live reserves the right to suspend or terminate any account that violates these Terms. If an account is banned for violating community guidelines, any unused virtual coins or active VIP status will be forfeited.
+- Zenith Live is provided on an "as-is" basis. We are not liable for user-generated content or temporary service interruptions.
+
+---
+
+## 6. Governing Law & Contact
+These Terms are governed by the laws of the Federal Republic of Nigeria. For billing questions, disputes, or legal inquiries, contact us at **zenithlive2026@gmail.com**.
