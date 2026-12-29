@@ -242,10 +242,117 @@ export default function ZenithLiveApp() {
   };
   const handleAvatarUpload = async (e) => { const file = e.target.files?.[0]; if (!file || !currentUser) return; setUploadingAvatar(true); setShowAvatarPicker(false); try { const ext = file.name.split('.').pop(); const path = `${currentUser.id}/avatar-${Date.now()}.${ext}`; const { error } = await supabase.storage.from('zenith-media').upload(path, file, { upsert: true }); if (error) throw error; const { data } = supabase.storage.from('zenith-media').getPublicUrl(path); setEditAvatar(data.publicUrl); setAuthMessage('Photo uploaded! Tap Save Profile to apply it.'); } catch (err) { setAuthMessage('Upload failed: ' + err.message); } finally { setUploadingAvatar(false); } };
   const handleCoverUpload = async (e) => { const file = e.target.files?.[0]; if (!file || !currentUser) return; setUploadingCover(true); setShowCoverPicker(false); try { const ext = file.name.split('.').pop(); const path = `${currentUser.id}/cover-${Date.now()}.${ext}`; const { error } = await supabase.storage.from('zenith-media').upload(path, file, { upsert: true }); if (error) throw error; const { data } = supabase.storage.from('zenith-media').getPublicUrl(path); setEditCover(data.publicUrl); setAuthMessage('Cover uploaded! Tap Save Profile to apply it.'); } catch (err) { setAuthMessage('Cover upload failed: ' + err.message); } finally { setUploadingCover(false); } };
-  const handleAuth = async (e) => {
+    const handleAuth = async (e) => {
     e.preventDefault(); setLoading(true); setAuthMessage('');
-    try { const ageNum = Number(age); if (isSignUp && ageNum < 18) throw new Error('You must be 18+ to join Zenith Live.'); if (isSignUp && !fullName.trim()) throw new Error('Please enter your full name.'); if (isSignUp) { const { data, error } = await supabase.auth.signUp({ email: email.trim().toLowerCase(), password, options: { data: { full_name: fullName, age: ageNum, country, bio } } }); if (error) throw error; if (data.user) { const { error: pe } = await supabase.from('profiles').upsert({ id: data.user.id, full_name: fullName, email: email.trim().toLowerCase(), age: ageNum, country, bio, coins: 50, is_vip: false, is_verified: false, is_online: true, last_seen: new Date().toISOString() }); if (pe) throw new Error(pe.message); } if (!data.session) { setAuthMessage('Account created! Check your email to confirm, then Sign In.'); setIsSignUp(false); } else { setCurrentUser(data.user); await fetchProfile(data.user.id); await fetchUsers(); setShowAuth(false); setAuthMessage('Welcome to Zenith Live! +50 Coins credited.'); } } else { const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password }); if (error) throw error; await supabase.from('profiles').update({ is_online: true, last_seen: new Date().toISOString() }).eq('id', data.user.id); setCurrentUser(data.user); await fetchProfile(data.user.id); await fetchUsers(); setShowAuth(false); setAuthMessage('Welcome back to Zenith Live!'); } } catch (err) { setAuthMessage(err.message || 'Authentication failed.'); } finally { setLoading(false); }
+    try {
+      const cleanEmail = email.trim().toLowerCase();
+      if (isSignUp) {
+        const ageNum = Number(age);
+        if (ageNum < 18) throw new Error('You must be 18+ to join Zenith Live.');
+        if (!fullName.trim()) throw new Error('Please enter your full name.');
+        const dialInfo = COUNTRY_CODES[country] || { code: '+234', min: 7, max: 12 };
+        const digitsOnly = phoneLocal.replace(/\D/g, '').replace(/^0+/, '');
+        if (digitsOnly.length < dialInfo.min || digitsOnly.length > dialInfo.max) {
+          throw new Error(`Enter a valid ${country} phone number (${dialInfo.min} digits after ${dialInfo.code}).`);
+        }
+        const fullPhone = `${dialInfo.code}${digitsOnly}`;
+
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: { data: { full_name: fullName.trim(), age: ageNum, country, bio: bio.trim(), phone: fullPhone } }
+        });
+        if (error) throw error;
+        if (data.user) {
+          const { error: pe } = await supabase.from('profiles').upsert({
+            id: data.user.id,
+            full_name: fullName.trim(),
+            email: cleanEmail,
+            phone: fullPhone,
+            age: ageNum,
+            country,
+            bio: bio.trim(),
+            coins: 50,
+            is_vip: false,
+            is_verified: false,
+            is_online: true,
+            last_seen: new Date().toISOString()
+          });
+          if (pe) throw new Error(pe.message);
+        }
+        if (!data.session) {
+          setOtpStep(true);
+          setOtpCode('');
+          setAuthMessage(`📩 We sent a 6-digit OTP code to ${cleanEmail}. Enter it below to activate your account!`);
+        } else {
+          setCurrentUser(data.user);
+          await fetchProfile(data.user.id);
+          await fetchUsers();
+          setShowAuth(false);
+          setAuthMessage('Welcome to Zenith Live! +50 Coins credited.');
+        }
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
+        if (error) throw error;
+        await supabase.from('profiles').update({ is_online: true, last_seen: new Date().toISOString() }).eq('id', data.user.id);
+        setCurrentUser(data.user);
+        await fetchProfile(data.user.id);
+        await fetchUsers();
+        setShowAuth(false);
+        setAuthMessage('Welcome back to Zenith Live!');
+      }
+    } catch (err) {
+      setAuthMessage(err.message || 'Authentication failed.');
+    } finally {
+      setLoading(false);
+    }
   };
+
+  const handleVerifyEmailOtp = async (e) => {
+    e.preventDefault();
+    if (otpCode.trim().length < 6) {
+      setAuthMessage('Please enter the 6-digit OTP code from your email.');
+      return;
+    }
+    setLoading(true);
+    setAuthMessage('');
+    try {
+      const cleanEmail = email.trim().toLowerCase();
+      const { data, error } = await supabase.auth.verifyOtp({
+        email: cleanEmail,
+        token: otpCode.trim(),
+        type: 'signup',
+      });
+      if (error) throw error;
+      if (data?.user) {
+        setCurrentUser(data.user);
+        await fetchProfile(data.user.id);
+        await fetchUsers();
+      }
+      setOtpStep(false);
+      setOtpCode('');
+      setShowAuth(false);
+      setAuthMessage('✅ Email & Country Phone verified! Welcome to Zenith Live (+50 Coins).');
+    } catch (err) {
+      setAuthMessage('Invalid or expired OTP code: ' + err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    setResendingOtp(true);
+    try {
+      const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim().toLowerCase() });
+      if (error) throw error;
+      setAuthMessage(`📩 New 6-digit code sent to ${email.trim().toLowerCase()}.`);
+    } catch (err) {
+      setAuthMessage('Could not resend OTP: ' + err.message);
+    } finally {
+      setResendingOtp(false);
+    }
+  };
+  
   const isVip = myProfile?.is_vip || false;
   const requireVip = (action) => { if (!currentUser) { setShowAuth(true); return; } if (!isVip) { setShowPaywall(true); return; } action(); };
   const handleStartCall = (user, type) => {
@@ -519,7 +626,8 @@ export default function ZenithLiveApp() {
           <button onClick={() => setActiveTab('profile')} className={`flex flex-col items-center gap-0.5 py-1.5 rounded-xl ${activeTab === 'profile' ? 'text-amber-400 bg-amber-500/10' : 'text-slate-400'}`}><User className="w-5 h-5" /><span className="text-[9px] font-bold">Profile</span></button>
         </div>
       </nav>
-      {showAuth && (<div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-4" onClick={() => setShowAuth(false)}><div className="w-full max-w-md bg-[#10101e] rounded-3xl p-5 space-y-3 border border-amber-500/20" onClick={(e) => e.stopPropagation()}><div className="flex items-center justify-between"><h2 className="font-black text-amber-400">{isSignUp ? 'Create Your Zenith Profile' : 'Welcome Back'}</h2><button onClick={() => setShowAuth(false)}><X className="w-5 h-5" /></button></div>{authMessage && <div className="bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-2.5 rounded-xl">{authMessage}</div>}<form onSubmit={handleAuth} className="space-y-2.5">{isSignUp && (<><input required placeholder="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><div className="flex gap-2"><input type="number" min="18" max="99" value={age} onChange={(e) => setAge(e.target.value)} className="w-24 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><select value={country} onChange={(e) => setCountry(e.target.value)} className="flex-1 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm">{COUNTRIES.slice(1).map((c) => <option key={c} value={c}>{c}</option>)}</select></div><textarea placeholder="Short Bio..." value={bio} onChange={(e) => setBio(e.target.value)} rows={2} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /></>)}<input required type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><input required type="password" placeholder="Password (min 6 chars)" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><button disabled={loading} className="w-full zenith-gold py-3 rounded-xl text-sm font-extrabold">{loading ? 'Please wait...' : isSignUp ? 'Create Account + Get 50 Coins' : 'Sign In'}</button></form><button onClick={() => setIsSignUp(!isSignUp)} className="w-full text-xs text-amber-400 font-bold">{isSignUp ? 'Already have account? Sign In' : 'New here? Create Account'}</button><p className="text-[10px] text-slate-500 text-center">By joining, you confirm you are 18+. See <button onClick={() => setShowPrivacy(true)} className="underline text-sky-300">Privacy</button> & <button onClick={() => setShowTerms(true)} className="underline text-sky-300">Terms</button>.</p></div></div>)}
+            {showAuth && (<div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-4" onClick={() => { setShowAuth(false); setOtpStep(false); }}><div className="w-full max-w-md bg-[#10101e] rounded-3xl p-5 space-y-3 border border-amber-500/20" onClick={(e) => e.stopPropagation()}><div className="flex items-center justify-between"><h2 className="font-black text-amber-400">{otpStep ? 'Verify 6-Digit Email OTP' : isSignUp ? 'Create Your Zenith Profile' : 'Welcome Back'}</h2><button onClick={() => { setShowAuth(false); setOtpStep(false); }}><X className="w-5 h-5" /></button></div>{authMessage && <div className="bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-2.5 rounded-xl">{authMessage}</div>}{otpStep ? (<form onSubmit={handleVerifyEmailOtp} className="space-y-3"><p className="text-xs text-slate-300">Enter the <b>6-digit verification code</b> sent to <span className="text-amber-300 font-bold">{email}</span> (Country locked: <b>{country} {(COUNTRY_CODES[country]?.code || '+234')}</b>).</p><input required inputMode="numeric" maxLength={6} placeholder="Enter 6-digit OTP (e.g. 482910)" value={otpCode} onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))} className="w-full bg-[#06060c] border border-amber-500/50 rounded-xl px-3 py-3 text-center text-lg font-black tracking-[0.4em] text-amber-300" /><button disabled={loading} className="w-full zenith-gold py-3 rounded-xl text-sm font-extrabold">{loading ? 'Verifying OTP...' : 'Verify Email & Activate Account'}</button><div className="flex justify-between items-center text-xs"><button type="button" onClick={handleResendOtp} disabled={resendingOtp} className="text-amber-400 font-bold underline">{resendingOtp ? 'Sending...' : 'Resend 6-digit code'}</button><button type="button" onClick={() => setOtpStep(false)} className="text-slate-400 underline">Back to Edit Details</button></div></form>) : (<><form onSubmit={handleAuth} className="space-y-2.5">{isSignUp && (<><input required placeholder="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><div className="flex gap-2"><input type="number" min="18" max="99" value={age} onChange={(e) => setAge(e.target.value)} className="w-24 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><select value={country} onChange={(e) => { setCountry(e.target.value); setPhoneLocal(''); }} className="flex-1 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm">{COUNTRIES.slice(1).map((c) => <option key={c} value={c}>{c} ({COUNTRY_CODES[c]?.code || ''})</option>)}</select></div><div className="space-y-1"><div className="flex gap-2 items-center"><span className="bg-[#121224] border border-amber-500/40 text-amber-300 font-extrabold text-sm px-3 py-2.5 rounded-xl shrink-0">{COUNTRY_CODES[country]?.code || '+234'}</span><input required type="tel" inputMode="numeric" placeholder={`Phone (${COUNTRY_CODES[country]?.sample || '8012345678'})`} value={phoneLocal} onChange={(e) => setPhoneLocal(e.target.value.replace(/\D/g, ''))} className="flex-1 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /></div><p className="text-[10px] text-slate-400">🔒 Country code locked to <b>{country}</b> to prevent fake location profiles.</p></div><textarea placeholder="Short Bio..." value={bio} onChange={(e) => setBio(e.target.value)} rows={2} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /></>)}<input required type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><input required type="password" placeholder="Password (min 6 chars)" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><button disabled={loading} className="w-full zenith-gold py-3 rounded-xl text-sm font-extrabold">{loading ? 'Please wait...' : isSignUp ? 'Create Account + Send 6-Digit OTP' : 'Sign In'}</button></form><button onClick={() => { setIsSignUp(!isSignUp); setOtpStep(false); }} className="w-full text-xs text-amber-400 font-bold">{isSignUp ? 'Already have account? Sign In' : 'New here? Create Account'}</button></>)}<p className="text-[10px] text-slate-500 text-center">By joining, you confirm you are 18+. See <button onClick={() => setShowPrivacy(true)} className="underline text-sky-300">Privacy</button> & <button onClick={() => setShowTerms(true)} className="underline text-sky-300">Terms</button>.</p></div></div>)}
+            
             {showPaywall && (<div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-4" onClick={() => setShowPaywall(false)}><div className="w-full max-w-md bg-[#10101e] rounded-3xl p-5 space-y-3 border border-amber-500/30" onClick={(e) => e.stopPropagation()}><div className="flex items-center justify-between"><h2 className="font-black text-amber-400 flex items-center gap-1.5"><Crown className="w-5 h-5" /> Royal VIP</h2><button onClick={() => setShowPaywall(false)}><X className="w-5 h-5" /></button></div><p className="text-xs text-slate-300">Unlock Chat, Calls, Groups, Games & VIP Badge. Search is free — Chat & Call need VIP.</p><button onClick={() => { setShowPaywall(false); setActiveTab('wallet'); }} className="w-full zenith-gold py-3 rounded-xl text-sm font-extrabold">Activate VIP — ₦7,500 (Paystack / USDT)</button><button onClick={() => setShowPaywall(false)} className="w-full bg-slate-800 py-2.5 rounded-xl text-xs font-bold">Maybe Later</button></div></div>)}
             
       {showVerify && (
