@@ -374,18 +374,19 @@ export default function ZenithLiveApp() {
         <button onClick={() => setShowTerms(true)} className="underline mx-2 text-sky-300">Terms of Service</button>
         <button onClick={() => { setActiveTab('profile'); setShowSettings(true); }} className="underline mx-2 text-amber-300">Settings</button>
       </div>
-      {showPrivacy && (
+            {showPrivacy && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50" onClick={() => setShowPrivacy(false)}>
           <div className="bg-white text-black rounded-2xl p-5 max-w-md w-full max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <h2 className="font-black text-lg">ZENITH LIVE — Privacy Policy</h2><p className="text-[11px] text-slate-500">Last updated: 2026 • 18+ Only • Full version in PRIVACY.md</p>
+            <h2 className="font-black text-lg">ZENITH LIVE — Privacy Policy</h2>
+            <p className="text-[11px] text-slate-500">Last updated: Dec 2026 • 18+ Only • Contact: zenithlive2026@gmail.com</p>
             <div className="text-sm mt-3 space-y-2">
               <p><b>1. What we collect:</b> Name, Age, Country, Bio, Profile Photo, Cover, Email, Coins, VIP status. We never show your email, password or verification selfie to other users.</p>
-              <p><b>2. Verification Selfie:</b> Used ONLY to check you are 18+ and a real person. Only Founder can see it. Never shown on profile, never sold, never shared.</p>
-              <p><b>3. How we use data:</b> To show your public profile, run Chat, Calls, Games, Wallet, and keep community safe.</p>
-              <p><b>4. What we NEVER do:</b> We do not sell your data. We do not share email, password, selfie, or private chats.</p>
-              <p><b>5. Your controls:</b> In Profile → Settings you can hide Age/Country, make profile private, turn off messages, edit/delete bio/photos anytime.</p>
-              <p><b>6. Safety:</b> Fake, underage, scam or abusive accounts are banned. Report any user to Founder.</p>
-              <p><b>7. Storage:</b> Stored securely in Supabase. Passwords encrypted by Supabase Auth.</p>
+              <p><b>2. Verification Selfie:</b> Used ONLY to check you are 18+ and a real person. Only platform administration can see it. Never shown on profile, never sold, never shared.</p>
+              <p><b>3. How we use data:</b> To show your public profile, run Chat, Calls, Live Streams, Casual Games, and Wallet features, process creator gift payouts, and keep the community safe.</p>
+              <p><b>4. Payments & Security:</b> All VIP upgrades and coin top-ups are processed securely via Paystack. Zenith Live does not collect or store card or bank login details.</p>
+              <p><b>5. What we NEVER do:</b> We do not sell your data. We do not share your email, password, selfie, or private chats with third parties.</p>
+              <p><b>6. Your controls:</b> In Profile → Settings you can hide Age/Country, make profile private, turn off messages, or edit/delete bio and photos anytime.</p>
+              <p><b>7. Safety & Storage:</b> Fake, underage, scam or abusive accounts are banned. Data is stored securely in Supabase. Contact <b>zenithlive2026@gmail.com</b> for deletion or privacy requests.</p>
             </div>
             <button onClick={() => setShowPrivacy(false)} className="mt-4 w-full bg-amber-500 text-black px-4 py-2.5 rounded-xl font-bold text-sm">Close</button>
           </div>
@@ -394,16 +395,16 @@ export default function ZenithLiveApp() {
       {showTerms && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50" onClick={() => setShowTerms(false)}>
           <div className="bg-white text-black rounded-2xl p-5 max-w-md w-full max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <h2 className="font-black text-lg">ZENITH LIVE — Terms of Service</h2><p className="text-[11px] text-slate-500">Last updated: 2026 • 18+ Only • Full version in TERMS.md</p>
+            <h2 className="font-black text-lg">ZENITH LIVE — Terms of Service</h2>
+            <p className="text-[11px] text-slate-500">Last updated: Dec 2026 • 18+ Only • Contact: zenithlive2026@gmail.com</p>
             <div className="text-sm mt-3 space-y-2">
-              <p><b>1. 18+ Only:</b> You must be 18+. Underage accounts banned immediately.</p>
-              <p><b>2. Real People:</b> One account per person. Fake photos, impersonation, stolen photos banned.</p>
-              <p><b>3. Respect:</b> No nudity, harassment, hate, scam, asking for money.</p>
-              <p><b>4. VIP:</b> Chat, Calls, Groups, Games require Royal VIP. VIP gives access, not guarantee of matches or earnings.</p>
-              <p><b>5. Coins & Payouts:</b> Coins are in-app credits. Top-ups and cash-outs reviewed by Founder. Fraud = ban + no payout.</p>
-              <p><b>6. Content:</b> You own your photos/bio. You give Zenith Live permission to show them in app.</p>
-              <p><b>7. Moderation:</b> Founder can remove content, revoke VIP, or ban any account that breaks Terms.</p>
-              <p><b>8. Safety:</b> Never send money to strangers. Report abuse.</p>
+              <p><b>1. 18+ Only:</b> You must be 18+. Underage accounts are banned immediately without refund.</p>
+              <p><b>2. Real People:</b> One account per person. Fake photos, impersonation, and stolen photos are banned.</p>
+              <p><b>3. Respect:</b> No nudity, sexually explicit content, harassment, hate, scams, or asking users for money.</p>
+              <p><b>4. VIP & Virtual Coins (No Buyer Cash-Out):</b> Zenith Coins and VIP upgrades are non-refundable digital items used exclusively in-app for social features, casual games, and sending virtual gifts to live streamers. Purchased coins cannot be redeemed or cashed out by buyers.</p>
+              <p><b>5. Creator Live-Stream Gifting:</b> Verified 18+ live-stream creators earn a creator share from virtual gifts sent by viewers. Creator gift payouts require identity verification and manual admin review.</p>
+              <p><b>6. Content:</b> You own your photos/bio. You grant Zenith Live permission to display them in-app.</p>
+              <p><b>7. Moderation & Contact:</b> Admin can remove content, revoke VIP, or ban accounts that violate Terms. For billing or support inquiries, contact <b>zenithlive2026@gmail.com</b>.</p>
             </div>
             <button onClick={() => setShowTerms(false)} className="mt-4 w-full bg-amber-500 text-black px-4 py-2.5 rounded-xl font-bold text-sm">Close</button>
           </div>
