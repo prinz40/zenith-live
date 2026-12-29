@@ -342,6 +342,7 @@ export default function WalletHub({ currentUser, myProfile, users, refreshProfil
       </div>
 
       {/* GLOBAL USDT TRC20 CHECKOUT */}
+{false && (
       <form onSubmit={handleCryptoSubmit} className="zenith-card rounded-2xl p-4 space-y-2.5 border border-sky-500/25">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-extrabold text-sky-400 flex items-center gap-1.5">
@@ -393,6 +394,7 @@ export default function WalletHub({ currentUser, myProfile, users, refreshProfil
           1. Copy address & send exact USDT on <b className="text-sky-300">TRC20</b>. 2. Paste TX Hash above. Founder verifies & credits your coins.
         </p>
       </form>
+ )}
 
       {/* VIRTUAL GIFTING */}
       <div className="zenith-card rounded-2xl p-4 space-y-2.5 border border-fuchsia-500/20">
