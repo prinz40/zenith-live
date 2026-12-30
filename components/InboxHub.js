@@ -129,6 +129,22 @@ const [showDeleteChoice, setShowDeleteChoice] = useState(false);
   };
 
   // FREE TIER: Text Chat is FREE for everyone. No VIP check.
+    const isVideoUrl = (url) => {
+    if (!url) return false;
+    return /\.(mp4|webm|mov|m4v|ogg|3gp)(\?|$)/i.test(url);
+  };
+  const notifyReceiver = async (title, body) => {
+    try {
+      await supabase.from('notifications').insert({
+        user_id: selectedChatUser.id,
+        actor_id: currentUser.id,
+        type: 'message',
+        title,
+        body,
+        link: '/inbox'
+      });
+    } catch (e) {}
+  };
     const sendText = async (e) => {
     e.preventDefault();
     if (!currentUser || !selectedChatUser || sending) return;
@@ -148,6 +164,7 @@ const [showDeleteChoice, setShowDeleteChoice] = useState(false);
           content: '🎤 Voice note'
         });
         if (msgError) throw new Error('Voice message could not be saved: ' + msgError.message);
+              await notifyReceiver(`🎙️ New Voice Note from ${senderName}`, 'Sent you a voice note');
         if (pendingAudioUrl) URL.revokeObjectURL(pendingAudioUrl);
         setPendingAudioBlob(null);
         setPendingAudioUrl(null);
@@ -172,6 +189,7 @@ const [showDeleteChoice, setShowDeleteChoice] = useState(false);
         content: msg
       });
       if (error) throw new Error('Message could not be sent. Check RLS for messages: ' + error.message);
+            await notifyReceiver(`💬 New Message from ${senderName}`, msg.slice(0, 80));
     } catch (err) {
       setInboxMessage(err.message);
       setText(msg);
@@ -182,26 +200,33 @@ const [showDeleteChoice, setShowDeleteChoice] = useState(false);
   
 
   // FREE TIER: Send Pictures is FREE for everyone. No VIP check.
-  const handleImageUpload = async (e) => {
+    const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file || !currentUser || !selectedChatUser) return;
+    const isVideo = file.type.startsWith('video/');
     setUploadingImage(true);
     try {
-      const ext = file.name.split('.').pop();
-      const path = `chat-images/${currentUser.id}_${Date.now()}.${ext}`;
-      const { error: upErr } = await supabase.storage.from('zenith-media').upload(path, file);
-      if (upErr) throw new Error('Image upload failed: ' + upErr.message);
+      const ext = file.name.split('.').pop() || (isVideo ? 'mp4' : 'jpg');
+      const folder = isVideo ? 'chat-videos' : 'chat-images';
+      const path = `${folder}/${currentUser.id}_${Date.now()}.${ext}`;
+      const { error: upErr } = await supabase.storage.from('zenith-media').upload(path, file, {
+        contentType: file.type,
+        upsert: false
+      });
+      if (upErr) throw new Error('Media upload failed: ' + upErr.message);
       const { data } = supabase.storage.from('zenith-media').getPublicUrl(path);
       const senderName = myProfile?.full_name || currentUser.user_metadata?.full_name || 'Zenith Member';
+      const label = isVideo ? '🎬 Video' : '📷 Photo';
       const { error } = await supabase.from('messages').insert({
         sender_id: currentUser.id,
         receiver_id: selectedChatUser.id,
         sender_name: senderName,
-        content: '📷 Photo',
+        content: label,
         image_url: data.publicUrl
       });
-      if (error) throw new Error('Photo could not be sent: ' + error.message);
-      setInboxMessage('Photo sent! 📷 FREE');
+      if (error) throw new Error('Media could not be saved: ' + error.message);
+      await notifyReceiver(`${label} from ${senderName}`, `Sent you a ${isVideo ? 'video' : 'photo'}`);
+      setInboxMessage(`${label} sent! 🆓 FREE`);
     } catch (err) {
       setInboxMessage(err.message);
     } finally {
@@ -430,7 +455,34 @@ return (
                 <p className="text-[9px] opacity-70 mb-0.5">{mine ? 'You' : m.sender_name}</p>
 <button onClick={()=>openMsgMenu({...m, isMine: mine})} className="float-right text-[14px] opacity-70 px-1">⋮</button>
                 {m.is_deleted ? <p className="italic opacity-60">This message was deleted</p> : (<>
-  {m.image_url && <img src={m.image_url} alt="Chat photo" onClick={() => setPreviewImage(m.image_url)} className="rounded-xl w-full max-w-[200px] cursor-pointer mb-1" />}
+                        {m.image_url && (
+                        isVideoUrl(m.image_url) ? (
+                          <div className="mb-1">
+                            <video
+                              src={m.image_url}
+                              controls
+                              playsInline
+                              preload="metadata"
+                              className="rounded-xl w-full max-h-[240px] bg-black"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setPreviewImage(m.image_url)}
+                              className="text-[10px] underline opacity-80 mt-1 block"
+                            >
+                              Open Fullscreen Video
+                            </button>
+                          </div>
+                        ) : (
+                          <img
+                            src={m.image_url}
+                            alt="Chat photo"
+                            onClick={() => setPreviewImage(m.image_url)}
+                            className="rounded-xl w-full max-h-[200px] object-cover cursor-pointer mb-1"
+                          />
+                        )
+                      )}
+                          
   {m.content && <p>{m.content}</p>}
   {m.audio_url && <VoiceAudio src={m.audio_url} />}
   {m.edited_at && <span className="text-[8px] opacity-60"> Edited</span>}
@@ -449,11 +501,37 @@ return (
         })}
       </div>
 
-      {previewImage && (
-        <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4" onClick={() => setPreviewImage(null)}>
-          <div className="relative max-w-md w-full"><button className="absolute -top-2 -right-2 bg-white text-black rounded-full p-1"><X className="w-4 h-4" /></button><img src={previewImage} alt="Full photo" className="w-full rounded-2xl" /></div>
+            {previewImage && (
+        <div
+          className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4"
+          onClick={() => setPreviewImage(null)}
+        >
+          <div
+            className="relative max-w-md w-full flex flex-col items-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setPreviewImage(null)}
+              className="absolute -top-10 right-0 bg-white text-black rounded-full p-1.5 z-10"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            {isVideoUrl(previewImage) ? (
+              <video
+                src={previewImage}
+                controls
+                autoPlay
+                playsInline
+                className="w-full max-h-[80vh] rounded-2xl bg-black"
+              />
+            ) : (
+              <img src={previewImage} alt="Full photo" className="w-full max-h-[80vh] object-contain rounded-2xl" />
+            )}
+          </div>
         </div>
       )}
+
 
             {pendingAudioUrl && !recording && (
         <div className="flex items-center justify-between gap-2 bg-slate-900/95 border border-amber-500/40 rounded-2xl px-3 py-2">
@@ -476,7 +554,7 @@ return (
         <button type="button" onClick={() => imageInputRef.current?.click()} disabled={isBlocked || uploadingImage} className="p-2.5 rounded-xl bg-slate-800 text-emerald-400 disabled:opacity-40" title="Send Picture - FREE">
           {uploadingImage ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImageIcon className="w-4 h-4" />}
         </button>
-        <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+                <input ref={imageInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={handleImageUpload} />
         <input value={text} onChange={(e) => setText(e.target.value)} disabled={isBlocked || !!pendingAudioBlob} placeholder={isBlocked ? 'User blocked' : pendingAudioBlob ? 'Voice note ready — tap Send or Trash' : 'Type a message... FREE'} className="flex-1 bg-[#10101e] border border-slate-700 rounded-xl px-3 text-xs disabled:opacity-40" />
         <button type="submit" disabled={sending || isBlocked || (!text.trim() && !pendingAudioBlob)} className="zenith-gold px-4 rounded-xl text-xs font-extrabold flex items-center gap-1 disabled:opacity-40">
           {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
