@@ -106,10 +106,12 @@ export default function AdminHub({ currentUser, users, refreshUsers }) {
     setBusy(true);
     await supabase.from('selfie_verifications').update({ status: 'approved' }).eq('id', v.id);
     await supabase.from('profiles').update({ is_verified: true }).eq('id', v.user_id);
-    await supabase.from('notifications').insert({
+        await supabase.from('notifications').insert({
       user_id: v.user_id,
-      title: 'You are Verified!',
-      message: 'Your face verification was approved. You now have a Verified badge.',
+      type: 'verified',
+      title: '✅ You are Verified!',
+      body: 'Your face verification was approved. You now have a Verified badge.',
+      link: '/profile'
     });
     setAdminMessage(`✅ ${v.full_name} APPROVED & Verified!`);
     await fetchVerifyQueue();
@@ -121,11 +123,14 @@ export default function AdminHub({ currentUser, users, refreshUsers }) {
     if (!confirm(`REJECT ${v.full_name}? They will need to re-submit a clearer selfie.`)) return;
     setBusy(true);
     await supabase.from('selfie_verifications').update({ status: 'rejected' }).eq('id', v.id);
-    await supabase.from('notifications').insert({
+        await supabase.from('notifications').insert({
       user_id: v.user_id,
-      title: 'Face Verification Rejected',
-      message: 'Your selfie was unclear or did not match. Please submit a clearer face photo.',
+      type: 'verified',
+      title: '⚠️ Face Verification Rejected',
+      body: 'Your selfie was unclear or did not match. Please submit a clearer face photo.',
+      link: '/profile'
     });
+    
     setAdminMessage(`❌ Rejected ${v.full_name}.`);
     await fetchVerifyQueue();
     setBusy(false);
@@ -236,6 +241,13 @@ if (!isFounderEmail) {
       status: 'completed',
       note: `Founder granted ${amt} Coins`,
     });
+        await supabase.from('notifications').insert({
+      user_id: user.id,
+      type: 'gift',
+      title: `🪙 You Received ${amt} Zenith Coins!`,
+      body: `The Zenith Founder credited ${amt} Coins to your wallet.`,
+      link: '/profile'
+    });
     setBusy(false);
     setAdminMessage(`✅ Granted ${amt}c to ${user.full_name}!`);
     await refreshUsers?.();
@@ -247,10 +259,12 @@ if (!isFounderEmail) {
     if (!broadcastTitle.trim() || !broadcastMsg.trim()) return;
     if (!confirm(`Send broadcast "${broadcastTitle}" to all ${users.length} members?`)) return;
     setBusy(true);
-    const rows = users.map((u) => ({
+        const rows = users.map((u) => ({
       user_id: u.id,
+      type: 'system',
       title: `📢 ${broadcastTitle.trim()}`,
-      message: broadcastMsg.trim(),
+      body: broadcastMsg.trim(),
+      link: '/feed'
     }));
     const { error } = await supabase.from('notifications').insert(rows);
     setBusy(false);
