@@ -1025,7 +1025,6 @@ export default function ZenithLiveApp() {
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-amber-400"
                     aria-label="Toggle password visibility"
                   >
-                                    >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
