@@ -232,7 +232,40 @@ const getFilterStyle = () => {
 
   useEffect(() => { loadUser(); loadPosts(); loadGroups(); }, []);
   const loadUser = async () => { const { data } = await supabase.auth.getUser(); if (data?.user) setUser(data.user); };
-  const loadPosts = async () => { const { data } = await supabase.from('posts').select("*").order('created_at', { ascending: false }); if (data) setPosts(data.map(p => { let raw = p.caption || p.content || ''; let clean = raw; if (raw.includes('ZENITH_META:')) { const parts = raw.split('}CAPTION:'); clean = parts.length > 1 ? parts[1].trim() : raw; } return { ...p, author: p.author_name || p.author || 'You', content: clean, likes: p.likes_count ?? p.likes ?? 0, comments: p.comments || [], song_link: p.song_link || null, song_title: p.song_title || null, song_artist: p.song_artist || null, filter: p.filter_name || p.filter || 'none', text_color: p.text_color || '#FFFFFF', brightness: p.brightness || '100', overlayText: p.overlay_text || '' }; })); };
+  const loadPosts = async () => {
+  const { data } = await supabase.from('posts').select('*').order('created_at', { ascending: false });
+  if (!data) return;
+  const mapped = data.map(p => {
+    let raw = p.caption || p.content || '';
+    let clean = raw;
+    if (raw.includes('ZENITH_META:')) {
+      const parts = raw.split('||ZENITH_META:');
+      clean = parts[0];
+    }
+    return {
+      ...p,
+      author_name: p.author_name || 'You',
+      content: clean,
+      likes: p.likes || 0,
+      comments: p.comments || [],
+      song_link: p.song_link || null,
+      song_title: p.song_title || null,
+      song_artist: p.song_artist || null,
+      filter: p.filter_name || p.filter || 'none',
+      text_color: p.text_color || '#ffffff',
+      brightness: p.brightness || '100',
+      overlayText: p.overlayText || ''
+    };
+  });
+  const seen = new Set();
+  const cleanPosts = mapped.filter(p => {
+    const k = (p.content || '') + '|' + (p.media_url || '') + '|' + (p.author_name || '');
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  setPosts(cleanPosts);
+};
   const loadGroups = async () => { const { data } = await supabase.from('groups').select('*').order('created_at', { ascending: false }); if (data) setGroups(data); };
     const pushNotif = async (targetUserId, type, title, body) => {
     if (!targetUserId || !user || targetUserId === user.id) return;
@@ -286,7 +319,7 @@ if (mediaList[0] && mediaList[0].file) {
       song_cover: selectedMusic?.cover || null,
       overlay_text: packedOverlay,
     };
-    setPosts([post, ...posts]);
+    // GENTLE FIX: do not add here, loadPosts will bring the real one
     const { error: saveError } = await supabase.from('posts').insert([{
       user_id: user?.id || null,
       author_name: post.author,
@@ -305,6 +338,7 @@ if (mediaList[0] && mediaList[0].file) {
       overlay_text: packedOverlay,
       image_url: post.media_url
     }]);
+    await loadPosts();
         // Notify followers of new post
     try {
       const { data: followers } = await supabase
