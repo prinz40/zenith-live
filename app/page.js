@@ -204,6 +204,44 @@ export default function ZenithLiveApp() {
     const [phoneLocal, setPhoneLocal] = useState(''); const [otpStep, setOtpStep] = useState(false); const [otpCode, setOtpCode] = useState(''); const [resendingOtp, setResendingOtp] = useState(false);
   
   const [loading, setLoading] = useState(false); const [showPaywall, setShowPaywall] = useState(false); const [authMessage, setAuthMessage] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
+  const [authView, setAuthView] = useState('main'); // 'main' | 'forgot' | 'reset'
+  const [newPassword, setNewPassword] = useState('');
+  const [notificationsList, setNotificationsList] = useState([]);
+  const [showNotifPanel, setShowNotifPanel] = useState(false);
+
+  const sendNotif = async (targetUserId, type, title, body, link = '/feed') => {
+    if (!targetUserId || !currentUser || targetUserId === currentUser.id) return;
+    try {
+      await supabase.from('notifications').insert({
+        user_id: targetUserId,
+        actor_id: currentUser.id,
+        type,
+        title,
+        body,
+        link
+      });
+    } catch (e) {}
+  };
+
+  const triggerSystemAlert = async (title, body) => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    if (Notification.permission === 'granted') {
+      try {
+        if ('serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.ready;
+          await reg.showNotification(title, {
+            body,
+            icon: '/icon-192.png',
+            badge: '/icon-192.png',
+            vibrate: [200, 100, 200]
+          });
+        } else {
+          new Notification(title, { body, icon: '/icon-192.png' });
+        }
+      } catch (e) {}
+    }
+  };
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [editName, setEditName] = useState(''); const [editAge, setEditAge] = useState('22'); const [editCountry, setEditCountry] = useState('Nigeria'); const [editBio, setEditBio] = useState(''); const [editAvatar, setEditAvatar] = useState(''); const [editCover, setEditCover] = useState('');
   const [savingProfile, setSavingProfile] = useState(false); const [uploadingAvatar, setUploadingAvatar] = useState(false); const [uploadingCover, setUploadingCover] = useState(false);
@@ -216,8 +254,68 @@ export default function ZenithLiveApp() {
   const [showAvatarPicker, setShowAvatarPicker] = useState(false); const [showCoverPicker, setShowCoverPicker] = useState(false);
   const videoRef = useRef(null); const canvasRef = useRef(null); const streamRef = useRef(null); const prevFrameRef = useRef(null);
   const avatarGalleryRef = useRef(null); const avatarCameraRef = useRef(null); const coverGalleryRef = useRef(null); const coverCameraRef = useRef(null);
-  useEffect(() => { const init = async () => { const { data: { session } } = await supabase.auth.getSession(); if (session?.user) { setCurrentUser(session.user); await fetchProfile(session.user.id); } await fetchUsers(); }; init(); const { data: listener } = supabase.auth.onAuthStateChange(async (_ev, session) => { setCurrentUser(session?.user || null); if (session?.user) await fetchProfile(session.user.id); else setMyProfile(null); }); return () => listener.subscription.unsubscribe(); }, []);
-  useEffect(() => { const t = setTimeout(() => { if (activeTab === 'discover') fetchUsers(); }, 500); return () => clearTimeout(t); }, [searchQuery, countryFilter, minAge, maxAge, verifiedOnly, vipOnly, onlineOnly, activeTab]);
+    useEffect(() => {
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+    const init = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) {
+        setCurrentUser(session.user);
+        await fetchProfile(session.user.id);
+      }
+      await fetchUsers();
+    };
+    init();
+    const { data: listener } = supabase.auth.onAuthStateChange(async (ev, session) => {
+      if (ev === 'PASSWORD_RECOVERY') {
+        setAuthView('reset');
+        setShowAuth(true);
+      }
+      setCurrentUser(session?.user || null);
+      if (session?.user) await fetchProfile(session.user.id);
+      else setMyProfile(null);
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!currentUser?.id) { setNotificationsList([]); return; }
+    const loadNotifs = async () => {
+      const { data } = await supabase
+        .from('notifications')
+        .select('*')
+        .eq('user_id', currentUser.id)
+        .order('created_at', { ascending: false })
+        .limit(40);
+      if (data) setNotificationsList(data);
+    };
+    loadNotifs();
+    const channel = supabase
+      .channel(`notifs-${currentUser.id}`)
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'notifications',
+        filter: `user_id=eq.${currentUser.id}`
+      }, (payload) => {
+        if (payload.new) {
+          setNotificationsList((prev) => [payload.new, ...prev]);
+          triggerSystemAlert(payload.new.title, payload.new.body);
+        }
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [currentUser?.id]);
+
+  useEffect(() => {
+    const t = setTimeout(() => { if (activeTab === 'discover') fetchUsers(); }, 500);
+    return () => clearTimeout(t);
+  }, [searchQuery, countryFilter, minAge, maxAge, verifiedOnly, vipOnly, onlineOnly, activeTab]);
+  
   const fetchProfile = async (uid) => { const profile = await getCurrentProfile(); if (profile) { setMyProfile(profile); syncEditForm(profile); return; } const { data } = await supabase.from('profiles').select('*').eq('id', uid).single(); if (data) { setMyProfile(data); syncEditForm(data); } };
   const syncEditForm = (p) => { setEditName(p.full_name || ''); setEditAge(String(p.age || 22)); setEditCountry(p.country || 'Nigeria'); setEditBio(p.bio || ''); setEditAvatar(p.avatar_url || ''); setEditCover(p.cover_photo_url || ''); };
   const refreshProfile = async () => { if (currentUser) await fetchProfile(currentUser.id); await fetchUsers(); };
@@ -352,7 +450,36 @@ export default function ZenithLiveApp() {
       setResendingOtp(false);
     }
   };
-  
+    const handleForgotPassword = async (e) => {
+    e.preventDefault();
+    if (!email.trim()) { setAuthMessage('Please enter your registered email address.'); return; }
+    setLoading(true); setAuthMessage('');
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+        redirectTo: `${window.location.origin}/`
+      });
+      if (error) throw error;
+      setAuthMessage('📩 Password reset link sent! Check your email inbox (and spam folder).');
+    } catch (err) {
+      setAuthMessage(err.message || 'Could not send reset email.');
+    } finally { setLoading(false); }
+  };
+
+  const handleUpdatePassword = async (e) => {
+    e.preventDefault();
+    if (newPassword.length < 6) { setAuthMessage('New password must be at least 6 characters.'); return; }
+    setLoading(true); setAuthMessage('');
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setAuthMessage('✅ Password updated successfully! You are now logged in.');
+      setNewPassword('');
+      setAuthView('main');
+      setShowAuth(false);
+    } catch (err) {
+      setAuthMessage(err.message || 'Could not update password.');
+    } finally { setLoading(false); }
+  };  
   const isVip = myProfile?.is_vip || false;
   const requireVip = (action) => { if (!currentUser) { setShowAuth(true); return; } if (!isVip) { setShowPaywall(true); return; } action(); };
   const handleStartCall = (user, type) => {
@@ -396,8 +523,65 @@ export default function ZenithLiveApp() {
       <header className="sticky top-0 z-30 bg-[#06060c]/95 backdrop-blur border-b-2 border-amber-500/40 px-4 py-3 flex items-center justify-between">
         <button onClick={goHome} className="flex items-center gap-3"><img src="/logo.png" alt="Zenith Live" className="w-14 h-14 rounded-full object-cover object-top border-[3px] border-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.7)]" /><div className="text-left leading-none"><h1 className="font-black text-xl tracking-wider text-amber-400 drop-shadow-[0_0_10px_rgba(251,191,36,0.8)]">ZENITH LIVE</h1><span className="text-[10px] text-amber-200/90 font-extrabold tracking-widest">GLOBAL CONNECT & PLAY • Tap Logo for Home</span></div></button>
         <div className="flex items-center gap-2 relative z-50">{isFounder && (<button type="button" onClick={() => setActiveTab('admin')} className="flex items-center gap-1 bg-rose-600 px-2.5 py-1 rounded-full text-xs font-extrabold text-white cursor-pointer active:scale-95">👑 Admin</button>)}<button type="button" onClick={() => setActiveTab('wallet')} className="flex items-center gap-1 bg-[#121224] border border-amber-500/40 px-2.5 py-1 rounded-full text-xs font-extrabold text-amber-400 cursor-pointer active:scale-95"><Coins className="w-3.5 h-3.5" /> {myProfile?.coins ?? 50}</button><button type="button" onClick={() => setShowPaywall(true)} className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold cursor-pointer ${isVip ? 'zenith-gold' : 'zenith-royal'}`}><Crown className="w-3.5 h-3.5" /> {isVip ? 'VIP' : 'Upgrade'}</button></div>
-    
+          <button
+            type="button"
+            onClick={async () => {
+              setShowNotifPanel(!showNotifPanel);
+              if (currentUser && notificationsList.some((n) => !n.is_read)) {
+                setNotificationsList((prev) => prev.map((n) => ({ ...n, is_read: true })));
+                await supabase.from('notifications').update({ is_read: true }).eq('user_id', currentUser.id).eq('is_read', false);
+              }
+            }}
+            className="relative p-2 rounded-full bg-[#121224] border border-slate-700 text-amber-400 active:scale-95"
+            aria-label="Notifications"
+          >
+            <Bell className="w-4 h-4" />
+            {notificationsList.filter((n) => !n.is_read).length > 0 && (
+              <span className="absolute -top-1 -right-1 bg-rose-600 text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center">
+                {notificationsList.filter((n) => !n.is_read).length}
+              </span>
+            )}
+          </button>
       </header>
+
+      {showNotifPanel && (
+        <div className="fixed inset-x-3 top-20 z-50 bg-[#121224] border border-amber-500/40 rounded-2xl shadow-2xl p-4 max-h-[70vh] overflow-y-auto">
+          <div className="flex items-center justify-between pb-2 mb-3 border-b border-slate-800">
+            <h3 className="font-extrabold text-sm text-amber-400 flex items-center gap-1.5">
+              <Bell className="w-4 h-4" /> Notifications ({notificationsList.length})
+            </h3>
+            <button type="button" onClick={() => setShowNotifPanel(false)} className="text-slate-400 hover:text-white p-1">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          {notificationsList.length === 0 ? (
+            <p className="text-xs text-slate-400 text-center py-6">No notifications yet. Activity from messages, likes, comments, live streams, gifts & follows will appear here!</p>
+          ) : (
+            <div className="space-y-2">
+              {notificationsList.map((n) => (
+                <div
+                  key={n.id}
+                  onClick={() => {
+                    setShowNotifPanel(false);
+                    if (n.link === '/inbox') setActiveTab('inbox');
+                    else if (n.link === '/live') setActiveTab('live');
+                    else if (n.link === '/profile') setActiveTab('profile');
+                    else setActiveTab('feed');
+                  }}
+                  className={`p-3 rounded-xl border cursor-pointer transition ${
+                    n.is_read ? 'bg-[#0b0b16] border-slate-800' : 'bg-amber-500/10 border-amber-500/40'
+                  }`}
+                >
+                  <p className="text-xs font-bold text-white">{n.title}</p>
+                  <p className="text-[11px] text-slate-300 mt-0.5">{n.body}</p>
+                  <p className="text-[9px] text-slate-500 mt-1">{new Date(n.created_at).toLocaleString()}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      
       {authMessage && <div className="mx-4 mt-3 bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-3 rounded-xl">{authMessage}</div>}
       {activeTab !== 'feed' && (<button onClick={goHome} className="mx-4 mt-3 flex items-center gap-1 text-xs font-bold text-amber-400 bg-[#121224] border border-amber-500/20 px-3 py-2 rounded-xl w-fit"><ArrowLeft className="w-3.5 h-3.5" /> Back to Home / Feed</button>)}
       <main className="flex-1 p-4 space-y-4 pb-24">
@@ -486,7 +670,12 @@ export default function ZenithLiveApp() {
             {filteredUsers.map((u) => (
               <div
                 key={u.id}
-                onClick={() => setViewingUser(u)}
+                                onClick={() => {
+                  setViewingUser(u);
+                  const viewerName = myProfile?.full_name || currentUser?.user_metadata?.full_name || 'Someone';
+                  sendNotif(u.id, 'profile_view', `👀 Profile View`, `${viewerName} viewed your profile`, '/profile');
+                }}
+
                 className={`zenith-card rounded-3xl overflow-hidden cursor-pointer transition hover:scale-[1.01] border {
                   u.is_vip ? 'border-amber-400/50 shadow-[0_6px_20px_rgba(251,191,36,0.15)]' : 'border-white/10'
                 }`}
@@ -626,7 +815,267 @@ export default function ZenithLiveApp() {
           <button onClick={() => setActiveTab('profile')} className={`flex flex-col items-center gap-0.5 py-1.5 rounded-xl ${activeTab === 'profile' ? 'text-amber-400 bg-amber-500/10' : 'text-slate-400'}`}><User className="w-5 h-5" /><span className="text-[9px] font-bold">Profile</span></button>
         </div>
       </nav>
-            {showAuth && (<div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-4" onClick={() => { setShowAuth(false); setOtpStep(false); }}><div className="w-full max-w-md bg-[#10101e] rounded-3xl p-5 space-y-3 border border-amber-500/20" onClick={(e) => e.stopPropagation()}><div className="flex items-center justify-between"><h2 className="font-black text-amber-400">{otpStep ? 'Verify 6-Digit Email OTP' : isSignUp ? 'Create Your Zenith Profile' : 'Welcome Back'}</h2><button onClick={() => { setShowAuth(false); setOtpStep(false); }}><X className="w-5 h-5" /></button></div>{authMessage && <div className="bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-2.5 rounded-xl">{authMessage}</div>}{otpStep ? (<form onSubmit={handleVerifyEmailOtp} className="space-y-3"><p className="text-xs text-slate-300">Enter the <b>6-digit verification code</b> sent to <span className="text-amber-300 font-bold">{email}</span> (Country locked: <b>{country} {(COUNTRY_CODES[country]?.code || '+234')}</b>).</p><input required inputMode="numeric" maxLength={6} placeholder="Enter 6-digit OTP (e.g. 482910)" value={otpCode} onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))} className="w-full bg-[#06060c] border border-amber-500/50 rounded-xl px-3 py-3 text-center text-lg font-black tracking-[0.4em] text-amber-300" /><button disabled={loading} className="w-full zenith-gold py-3 rounded-xl text-sm font-extrabold">{loading ? 'Verifying OTP...' : 'Verify Email & Activate Account'}</button><div className="flex justify-between items-center text-xs"><button type="button" onClick={handleResendOtp} disabled={resendingOtp} className="text-amber-400 font-bold underline">{resendingOtp ? 'Sending...' : 'Resend 6-digit code'}</button><button type="button" onClick={() => setOtpStep(false)} className="text-slate-400 underline">Back to Edit Details</button></div></form>) : (<><form onSubmit={handleAuth} className="space-y-2.5">{isSignUp && (<><input required placeholder="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><div className="flex gap-2"><input type="number" min="18" max="99" value={age} onChange={(e) => setAge(e.target.value)} className="w-24 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><select value={country} onChange={(e) => { setCountry(e.target.value); setPhoneLocal(''); }} className="flex-1 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm">{COUNTRIES.slice(1).map((c) => <option key={c} value={c}>{c} ({COUNTRY_CODES[c]?.code || ''})</option>)}</select></div><div className="space-y-1"><div className="flex gap-2 items-center"><span className="bg-[#121224] border border-amber-500/40 text-amber-300 font-extrabold text-sm px-3 py-2.5 rounded-xl shrink-0">{COUNTRY_CODES[country]?.code || '+234'}</span><input required type="tel" inputMode="numeric" placeholder={`Phone (${COUNTRY_CODES[country]?.sample || '8012345678'})`} value={phoneLocal} onChange={(e) => setPhoneLocal(e.target.value.replace(/\D/g, ''))} className="flex-1 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /></div><p className="text-[10px] text-slate-400">🔒 Country code locked to <b>{country}</b> to prevent fake location profiles.</p></div><textarea placeholder="Short Bio..." value={bio} onChange={(e) => setBio(e.target.value)} rows={2} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /></>)}<input required type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><input required type="password" placeholder="Password (min 6 chars)" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm" /><button disabled={loading} className="w-full zenith-gold py-3 rounded-xl text-sm font-extrabold">{loading ? 'Please wait...' : isSignUp ? 'Create Account + Send 6-Digit OTP' : 'Sign In'}</button></form><button onClick={() => { setIsSignUp(!isSignUp); setOtpStep(false); }} className="w-full text-xs text-amber-400 font-bold">{isSignUp ? 'Already have account? Sign In' : 'New here? Create Account'}</button></>)}<p className="text-[10px] text-slate-500 text-center">By joining, you confirm you are 18+. See <button onClick={() => setShowPrivacy(true)} className="underline text-sky-300">Privacy</button> & <button onClick={() => setShowTerms(true)} className="underline text-sky-300">Terms</button>.</p></div></div>)}
+                  {showAuth && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+          onClick={() => { setShowAuth(false); setOtpStep(false); setAuthView('main'); }}
+        >
+          <div
+            className="w-full max-w-md bg-[#10101e] rounded-3xl p-5 space-y-4 border border-amber-500/20"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-black text-amber-400">
+                {authView === 'reset'
+                  ? 'Set New Password'
+                  : authView === 'forgot'
+                  ? 'Reset Forgotten Password'
+                  : otpStep
+                  ? 'Verify 6-Digit Email OTP'
+                  : isSignUp
+                  ? 'Create Your Zenith Profile'
+                  : 'Welcome Back'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => { setShowAuth(false); setOtpStep(false); setAuthView('main'); }}
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {authMessage && (
+              <div className="bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-2.5 rounded-xl">
+                {authMessage}
+              </div>
+            )}
+
+            {authView === 'reset' ? (
+              <form onSubmit={handleUpdatePassword} className="space-y-3">
+                <p className="text-xs text-slate-300">Enter your new password below so you can sign in to Zenith Live.</p>
+                <div className="relative">
+                  <input
+                    required
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="New Password (min 6 chars)"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="w-full bg-[#06060c] border border-slate-700 rounded-xl pl-3 pr-10 py-2.5 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-amber-400"
+                    aria-label="Toggle password visibility"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                <button
+                  disabled={loading}
+                  className="w-full zenith-gold py-3 rounded-xl text-sm font-extrabold"
+                >
+                  {loading ? 'Updating...' : 'Save New Password'}
+                </button>
+              </form>
+            ) : authView === 'forgot' ? (
+              <form onSubmit={handleForgotPassword} className="space-y-3">
+                <p className="text-xs text-slate-300">
+                  Enter the email address you registered with and we will send you a password reset link immediately.
+                </p>
+                <input
+                  required
+                  type="email"
+                  placeholder="Registered Email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm"
+                />
+                <button
+                  disabled={loading}
+                  className="w-full zenith-gold py-3 rounded-xl text-sm font-extrabold"
+                >
+                  {loading ? 'Sending Reset Link...' : 'Send Password Reset Link'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setAuthView('main'); setAuthMessage(''); }}
+                  className="w-full text-center text-xs text-amber-400 font-bold"
+                >
+                  ← Back to Sign In
+                </button>
+              </form>
+            ) : otpStep ? (
+              <form onSubmit={handleVerifyEmailOtp} className="space-y-3">
+                <p className="text-xs text-slate-300">
+                  Enter the 6-digit verification code sent to <span className="text-amber-300 font-bold">{email}</span>
+                  <span> (country locked: <b>{country} ({COUNTRY_CODES[country]?.code || '+234'})</b>)</span>.
+                </p>
+                <input
+                  required
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="Enter 6-digit OTP (e.g. 482010)"
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
+                  className="w-full bg-[#06060c] border border-amber-500/50 rounded-xl px-3 py-3 text-center text-lg font-black tracking-[0.4em] text-amber-300"
+                />
+                <button
+                  disabled={loading}
+                  className="w-full zenith-gold py-3 rounded-xl text-sm font-extrabold"
+                >
+                  {loading ? 'Verifying OTP...' : 'Verify Email & Activate Account'}
+                </button>
+                <div className="flex justify-between items-center text-xs">
+                  <button
+                    type="button"
+                    onClick={handleResendOtp}
+                    disabled={resendingOtp}
+                    className="text-amber-400 font-bold underline"
+                  >
+                    {resendingOtp ? 'Sending...' : 'Resend 6-digit code'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOtpStep(false)}
+                    className="text-slate-400 underline"
+                  >
+                    Back to Edit Details
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleAuth} className="space-y-2.5">
+                {isSignUp && (
+                  <>
+                    <input
+                      required
+                      placeholder="Full Name"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm"
+                    />
+                    <div className="flex gap-2">
+                      <input
+                        required
+                        type="number"
+                        min="18"
+                        max="99"
+                        value={age}
+                        onChange={(e) => setAge(e.target.value)}
+                        className="w-24 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm"
+                      />
+                      <select
+                        value={country}
+                        onChange={(e) => { setCountry(e.target.value); setPhoneLocal(''); }}
+                        className="flex-1 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm"
+                      >
+                        {COUNTRIES.slice(1).map((c) => (
+                          <option key={c} value={c}>{c} ({COUNTRY_CODES[c]?.code || ''})</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex gap-2 items-center">
+                        <span className="bg-[#121224] border border-amber-500/40 text-amber-300 font-extrabold text-sm px-3 py-2.5 rounded-xl shrink-0">
+                          {COUNTRY_CODES[country]?.code || '+234'}
+                        </span>
+                        <input
+                          required
+                          inputMode="numeric"
+                          placeholder={`Phone (${COUNTRY_CODES[country]?.sample || '8012345678'})`}
+                          value={phoneLocal}
+                          onChange={(e) => setPhoneLocal(e.target.value.replace(/\D/g, ''))}
+                          className="flex-1 bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm"
+                        />
+                      </div>
+                      <p className="text-[10px] text-slate-400">🔒 Country code locked to <b>{country}</b> to prevent fake location profiles.</p>
+                    </div>
+                    <textarea
+                      placeholder="Short Bio..."
+                      value={bio}
+                      onChange={(e) => setBio(e.target.value)}
+                      rows={2}
+                      className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm"
+                    />
+                  </>
+                )}
+
+                <input
+                  required
+                  type="email"
+                  placeholder="Email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full bg-[#06060c] border border-slate-700 rounded-xl px-3 py-2.5 text-sm"
+                />
+
+                <div className="relative">
+                  <input
+                    required
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Password (min 6 chars)"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full bg-[#06060c] border border-slate-700 rounded-xl pl-3 pr-10 py-2.5 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-amber-400"
+                    aria-label="Toggle password visibility"
+                  >
+                                    >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+
+                {!isSignUp && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => { setAuthView('forgot'); setAuthMessage(''); }}
+                      className="text-xs text-amber-400 font-bold hover:underline"
+                    >
+                      Forgot Password?
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  disabled={loading}
+                  className="w-full zenith-gold py-3 rounded-xl text-sm font-extrabold"
+                >
+                  {loading ? 'Please wait...' : isSignUp ? 'Create Account · Send 6-Digit OTP' : 'Sign In'}
+                </button>
+              </form>
+            )}
+
+            {authView === 'main' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => { setIsSignUp(!isSignUp); setOtpStep(false); setAuthMessage(''); }}
+                  className="w-full text-center text-xs text-amber-400 font-bold"
+                >
+                  {isSignUp ? 'Already have account? Sign In' : 'New here? Create Account'}
+                </button>
+                <p className="text-[10px] text-slate-400 text-center">
+                  By joining, you confirm you are 18+. See{' '}
+                  <button type="button" onClick={() => setShowPrivacy(true)} className="underline text-sky-300">
+                    Privacy Policy
+                  </button>{' '}
+                  &{' '}
+                  <button type="button" onClick={() => setShowTerms(true)} className="underline text-sky-300">
+                    Terms
+                  </button>.
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+      
             
             {showPaywall && (<div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-4" onClick={() => setShowPaywall(false)}><div className="w-full max-w-md bg-[#10101e] rounded-3xl p-5 space-y-3 border border-amber-500/30" onClick={(e) => e.stopPropagation()}><div className="flex items-center justify-between"><h2 className="font-black text-amber-400 flex items-center gap-1.5"><Crown className="w-5 h-5" /> Royal VIP</h2><button onClick={() => setShowPaywall(false)}><X className="w-5 h-5" /></button></div><p className="text-xs text-slate-300">Unlock Chat, Calls, Groups, Games & VIP Badge. Search is free — Chat & Call need VIP.</p><button onClick={() => { setShowPaywall(false); setActiveTab('wallet'); }} className="w-full zenith-gold py-3 rounded-xl text-sm font-extrabold">Activate VIP — ₦7,500 (Paystack / USDT)</button><button onClick={() => setShowPaywall(false)} className="w-full bg-slate-800 py-2.5 rounded-xl text-xs font-bold">Maybe Later</button></div></div>)}
             
