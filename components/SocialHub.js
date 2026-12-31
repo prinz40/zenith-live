@@ -234,6 +234,20 @@ const getFilterStyle = () => {
   const loadUser = async () => { const { data } = await supabase.auth.getUser(); if (data?.user) setUser(data.user); };
   const loadPosts = async () => { const { data } = await supabase.from('posts').select("*").order('created_at', { ascending: false }); if (data) setPosts(data.map(p => { let raw = p.caption || p.content || ''; let clean = raw; if (raw.includes('ZENITH_META:')) { const parts = raw.split('}CAPTION:'); clean = parts.length > 1 ? parts[1].trim() : raw; } return { ...p, author: p.author_name || p.author || 'You', content: clean, likes: p.likes_count ?? p.likes ?? 0, comments: p.comments || [], song_link: p.song_link || null, song_title: p.song_title || null, song_artist: p.song_artist || null, filter: p.filter_name || p.filter || 'none', text_color: p.text_color || '#FFFFFF', brightness: p.brightness || '100', overlayText: p.overlay_text || '' }; })); };
   const loadGroups = async () => { const { data } = await supabase.from('groups').select('*').order('created_at', { ascending: false }); if (data) setGroups(data); };
+    const pushNotif = async (targetUserId, type, title, body) => {
+    if (!targetUserId || !user || targetUserId === user.id) return;
+    try {
+      await supabase.from('notifications').insert({
+        user_id: targetUserId,
+        actor_id: user.id,
+        type,
+        title,
+        body,
+        link: '/feed'
+      });
+    } catch (e) {}
+  };
+  
 
   const handleCreatePost = async () => {
     if (!newPost.trim() && mediaList.length === 0 && !mediaUrl.trim()) return;
@@ -291,6 +305,25 @@ if (mediaList[0] && mediaList[0].file) {
       overlay_text: packedOverlay,
       image_url: post.media_url
     }]);
+        // Notify followers of new post
+    try {
+      const { data: followers } = await supabase
+        .from('follows')
+        .select('follower_id')
+        .eq('following_id', user.id);
+      if (followers?.length) {
+        await supabase.from('notifications').insert(
+          followers.map((f) => ({
+            user_id: f.follower_id,
+            actor_id: user.id,
+            type: 'post',
+            title: `📝 New Post from ${post.author}`,
+            body: (post.content || 'Shared a new photo/video').slice(0, 80),
+            link: '/feed'
+          }))
+        );
+      }
+    } catch (e) {}
     if (saveError) console.log('Save failed:', saveError.message);
     setNewPost('');
     setOverlayText('');
@@ -329,8 +362,9 @@ if (mediaList[0] && mediaList[0].file) {
   const newLikes = (post.likes || 0) + 1;
   setPosts(posts.map(p => p.id === id ? { ...p, likes: newLikes } : p));
   await supabase.from('posts').update({ likes_count: newLikes }).eq('id', id);
+        const actorName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Someone';
+    await pushNotif(post.user_id, 'like', `❤️ New Like from ${actorName}`, `${actorName} liked your post`);
 };
-
 const handleReaction = async (id, emoji) => {
   const post = posts.find(p => p.id === id);
   if (!post) return;
@@ -338,8 +372,9 @@ const handleReaction = async (id, emoji) => {
   setPosts(posts.map(p => p.id === id ? { ...p, reaction: emoji, likes: newLikes } : p));
   setShowReactions(null); showToast(`You reacted ${emoji}`);
   await supabase.from('posts').update({ likes_count: newLikes }).eq('id', id);
+      const actorName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Someone';
+    await pushNotif(post.user_id, 'like', `${emoji} Post Reaction from ${actorName}`, `${actorName} reacted ${emoji} to your post`);
 };
-
 const handleAddComment = async (id) => {
   const text = commentText[id]; if (!text?.trim()) return;
   const post = posts.find(p => p.id === id);
@@ -348,6 +383,8 @@ const handleAddComment = async (id) => {
   setPosts(posts.map(p => p.id === id ? { ...p, comments: newComments } : p));
   setCommentText({ ...commentText, [id]: '' });
   await supabase.from('posts').update({ comments: newComments }).eq('id', id);
+      const actorName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Someone';
+    await pushNotif(post.user_id, 'comment', `💬 New Comment from ${actorName}`, text.slice(0, 80));
 };
 
 const handleLikeComment = async (postId, commentId) => {
@@ -368,8 +405,9 @@ const handleAddReply = async (postId, commentId) => {
   setReplyText({ ...replyText, [commentId]: '' });
   setReplyingTo(null);
   await supabase.from('posts').update({ comments: newComments }).eq('id', postId);
+      const actorName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Someone';
+    await pushNotif(post.user_id, 'reply', `↩️ New Reply from ${actorName}`, text.slice(0, 80));
 };
-
 const handleLikeReply = async (postId, commentId, replyId) => {
   const post = posts.find(p => p.id === postId);
   const newComments = (post.comments || []).map(c => c.id === commentId ? { ...c, replies: (c.replies || []).map(r => r.id === replyId ? { ...r, liked: !r.liked, likes: (r.likes || 0) + (r.liked ? -1 : 1) } : r) } : c);
@@ -393,10 +431,27 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
     setGroups([{ id: Date.now().toString(), name: newGroupName, members: 1 }, ...groups]);
     setNewGroupName(''); setShowGroupForm(false); showToast('Group created!');
   };
-  const handleSendMessage = () => {
+    const handleSendMessage = async () => {
     if (!newMessage.trim()) return;
-    setMessages([...messages, { id: Date.now().toString(), from: 'You', text: newMessage, time: 'Now' }]);
+    const msgCopy = newMessage.trim();
+    setMessages([...messages, { id: Date.now().toString(), from: 'You', text: msgCopy, time: 'Now' }]);
     setNewMessage('');
+    const actorName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'A member';
+    try {
+      const { data: allUsers } = await supabase.from('profiles').select('id').neq('id', user.id).limit(50);
+      if (allUsers?.length) {
+        await supabase.from('notifications').insert(
+          allUsers.map((u) => ({
+            user_id: u.id,
+            actor_id: user.id,
+            type: 'group',
+            title: `👥 New Group Activity from ${actorName}`,
+            body: msgCopy.slice(0, 80),
+            link: '/groups'
+          }))
+        );
+      }
+    } catch (e) {}
   };
   const handleAiGenerate = () => {
     if (!aiPrompt.trim()) { showToast('Type what your post is about first'); return; }
@@ -417,29 +472,44 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-white">
       {toast && <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-black text-white px-4 py-2 rounded-full text-sm">{toast}</div>}
 
-      {/* HEADER - BELL NOW WORKS */}
-      <div className="sticky top-0 z-40 bg-white dark:bg-gray-900 border-b px-4 py-3 flex items-center justify-between">
-        <p className="font-bold text-purple-600 text-lg">Zenith</p>
-        <div className="flex items-center gap-3">
-          <button onClick={() => setShowSearch(!showSearch)}><Search size={20} /></button>
-          <button onClick={() => setActiveView('notifications')} className="relative">
-            <Bell size={20} />
-            {notifications.filter((n) => !n.read).length > 0 && <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center">{notifications.filter((n) => !n.read).length}</span>}
-          </button>
-          <button onClick={() => supabase.auth.signOut()}><LogOut size={20} /></button>
+            {showSearch && (
+        <div className="p-3 bg-gray-900 border-b border-gray-800">
+          <input
+            value={searchQuery}
+            onChange={(e) => handleSearch(e.target.value)}
+            placeholder="Search posts, groups..."
+            className="w-full p-3 rounded-xl border border-gray-700 outline-none bg-gray-800 text-white"
+          />
         </div>
-      </div>
+      )}
 
-      {showSearch && <div className="p-3 bg-white dark:bg-gray-900"><input value={searchQuery} onChange={(e) => handleSearch(e.target.value)} placeholder="Search posts, groups..." className="w-full p-3 rounded-lg border outline-none dark:bg-gray-800" /></div>}
-
-      {/* TABS - NOW WITH NOTIFICATIONS + AI STUDIO */}
-      <div className="flex gap-2 overflow-x-auto p-3 bg-white dark:bg-gray-900">
-        {tabs.map((t) => (
-          <button key={t.id} onClick={() => setActiveView(t.id)} className={`flex items-center gap-1 px-4 py-2 rounded-full text-sm whitespace-nowrap ${activeView === t.id ? 'bg-purple-600 text-white' : 'bg-gray-100 dark:bg-gray-800'}`}>
-            <t.icon size={14} /> {t.label}
+      {/* CLEAN SUB-TABS (NO DUPLICATED NAV BARS) */}
+      <div className="flex items-center gap-2 overflow-x-auto px-3 py-2.5 bg-gray-900/90 border-b border-gray-800">
+        {[
+          { id: 'feed', label: 'Feed', icon: Users },
+          { id: 'groups', label: 'Groups', icon: Users },
+          { id: 'studio', label: 'AI Studio', icon: Sparkles }
+        ].map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setActiveView(t.id)}
+            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ${
+              activeView === t.id
+                ? 'bg-gradient-to-r from-amber-500 to-purple-600 text-white shadow'
+                : 'bg-gray-800 text-gray-300 hover:text-white'
+            }`}
+          >
+            <t.icon className="w-3.5 h-3.5" /> {t.label}
           </button>
         ))}
+        <button
+          onClick={() => setShowSearch(!showSearch)}
+          className="ml-auto flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-gray-800 text-amber-400"
+        >
+          <Search className="w-3.5 h-3.5" /> Search
+        </button>
       </div>
+            
 
       <div className="max-w-none w-full mx-0 p-3 space-y-4">
         {/* COMPOSER */}
@@ -978,31 +1048,6 @@ const REPORT_REASONS = ['Problem involving someone under 18','Bullying, harassme
 </div>
 </div>
 )}
-      {/* BOTTOM NAV - PHONE SCREEN NAV + RETURN BUTTON */}
-      <div className="fixed bottom-0 left-0 w-full max-w-none bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 py-1.5 shadow-lg flex justify-around items-center z-50 backdrop-blur-md bg-white/95 dark:bg-gray-900/95">
-        <button onClick={() => { if (window.history.length > 1) window.history.back(); else setActiveView('feed'); }} className="flex flex-col items-center text-xs px-3 py-1">
-          <span className="text-lg">←</span><span>Back</span>
-        </button>
-        <button onClick={() => setActiveView('feed')} className={`flex flex-col items-center text-xs px-3 py-1 ${activeView === 'feed' ? 'text-purple-600 font-bold' : ''}`}>
-          <span className="text-lg">🏠</span><span>Home</span>
-        </button>
-        <button onClick={() => setActiveView('groups')} className={`flex flex-col items-center text-xs px-3 py-1 ${activeView === 'groups' ? 'text-purple-600 font-bold' : ''}`}>
-          <span className="text-lg">👥</span><span>Groups</span>
-        </button>
-        <button onClick={() => setActiveView('notifications')} className={`flex flex-col items-center text-xs px-3 py-1 relative ${activeView === 'notifications' ? 'text-purple-600 font-bold' : ''}`}>
-          <span className="text-lg">🔔</span><span>Alerts</span>
-          {notifications.filter((n) => !n.read).length > 0 && <span className="absolute top-0 right-1 bg-red-600 text-white text-[9px] w-4 h-4 rounded-full flex items-center justify-center">{notifications.filter((n) => !n.read).length}</span>}
-        </button>
-        <button onClick={() => setActiveView('studio')} className={`flex flex-col items-center text-xs px-3 py-1 ${activeView === 'studio' ? 'text-purple-600 font-bold' : ''}`}>
-          <span className="text-lg">✨</span><span>Studio</span>
-        </button>
-        <button onClick={() => setActiveView('profile')} className={`flex flex-col items-center text-xs px-3 py-1 ${activeView === 'profile' ? 'text-purple-600 font-bold' : ''}`}>
-          <span className="text-lg">👤</span><span>Profile</span>
-        </button>
-      </div>
-
-      {/* BOTTOM SPACER SO BOTTOM NAV DOES NOT COVER CONTENT - PHONE SCREEN LENGTH FIX */}
-      <div className="h-20"></div>
-    </div>
+  </div>
   );
         }
