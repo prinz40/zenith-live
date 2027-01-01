@@ -540,6 +540,9 @@ return (
 />
   
       )}
+</div>
+</div>
+)}
 
 
             {pendingAudioUrl && !recording && (
