@@ -519,17 +519,26 @@ return (
             </button>
             {isVideoUrl(previewImage) ? (
               <video
-                src={previewImage}
-                controls
-                autoPlay
-                playsInline
-                className="w-full max-h-[80vh] rounded-2xl bg-black"
-              />
-            ) : (
-              <img src={previewImage} alt="Full photo" className="w-full max-h-[80vh] object-contain rounded-2xl" />
-            )}
-          </div>
-        </div>
+  src={previewImage}
+  controls
+  autoPlay
+  muted
+  playsInline
+  preload="metadata"
+  disablePictureInPicture
+  className="w-full max-h-[80vh] rounded-2xl bg-black"
+/>
+) : (
+<img
+  src={previewImage}
+  alt="Full photo"
+  draggable={false}
+  onContextMenu={(e) => e.preventDefault()}
+  onClick={() => setPreviewImage(null)}
+  className="w-full max-h-[80vh] object-contain rounded-2xl cursor-pointer select-none"
+  style={{ touchAction: "manipulation" }}
+/>
+  
       )}
 
 
