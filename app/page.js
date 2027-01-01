@@ -742,12 +742,12 @@ export default function ZenithLiveApp() {
           </div>
         </>)}
         
-                                                           {activeTab === 'feed' && <SocialHub currentUser={currentUser} myProfile={myProfile} requireVip={requireVip} onStartCall={handleStartCall} onOpenChat={handleOpenChat} onViewProfile={async (uid, name) => { const found = users.find((u) => u.id === uid); if (found) { setViewingUser(found); return; } const { data } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle(); setViewingUser(data || { id: uid, full_name: name || 'Zenith Member' }); }} />}
+                                                           {activeTab === 'feed' && <SocialHub currentUser={currentUser} myProfile={myProfile} requireVip={requireVip} onStartCall={handleStartCall} onOpenChat={handleOpenChat} onViewProfile={async (uid, name) => { const found = users.find((u) => u.id === uid); if (found) { setViewingUser(found); return; } const { data } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle(); setViewingUser(data || { id: uid, full_name: name || 'Zenith Member' }); }} sendNotif={sendNotif} />}
 
                 {activeTab === 'play' && <PlayLounge currentUser={currentUser} myProfile={myProfile} refreshProfile={refreshProfile} requireVip={requireVip} onOpenWallet={() => setActiveTab('wallet')} />}
 
         {activeTab === 'live' && <LiveCallHub currentUser={currentUser} myProfile={myProfile} activeCallUser={activeCallUser} setActiveCallUser={setActiveCallUser} refreshProfile={refreshProfile} requireVip={requireVip} />}
-        {activeTab === 'inbox' && <InboxHub currentUser={currentUser} myProfile={myProfile} users={users} selectedChatUser={selectedChatUser} setSelectedChatUser={setSelectedChatUser} requireVip={requireVip} onStartCall={handleStartCall} />}
+        {activeTab === 'inbox' && <InboxHub currentUser={currentUser} myProfile={myProfile} users={users} selectedChatUser={selectedChatUser} setSelectedChatUser={setSelectedChatUser} requireVip={requireVip} onStartCall={handleStartCall} sendNotif={sendNotif} />}
 
         {activeTab === 'wallet' && <WalletHub currentUser={currentUser} myProfile={myProfile} users={users} refreshProfile={refreshProfile} />}
         {activeTab === 'admin' && <AdminHub currentUser={currentUser} users={users} refreshUsers={fetchUsers} />}
