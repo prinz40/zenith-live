@@ -69,6 +69,7 @@ const formatTime = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0
   const [inboxMessage, setInboxMessage] = useState('');
   const [isBlocked, setIsBlocked] = useState(false);
   const [previewImage, setPreviewImage] = useState(null);
+  const [replyTo, setReplyTo] = useState(null);
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
   const scrollRef = useRef(null);
@@ -105,7 +106,7 @@ const [showDeleteChoice, setShowDeleteChoice] = useState(false);
     try {
       const { data, error } = await supabase
         .from('messages')
-        .select('id, sender_id, receiver_id, sender_name, content, image_url, audio_url, is_deleted, deleted_for, created_at')
+        .select('id, sender_id, receiver_id, sender_name, content, image_url, audio_url, is_deleted, deleted_for, reply_to_id, reply_to_text, reply_to_sender, reply_to_image_url, created_at')
         .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${selectedChatUser.id}),and(sender_id.eq.${selectedChatUser.id},receiver_id.eq.${currentUser.id})`)
         .order('created_at', { ascending: true })
         .limit(50);
@@ -161,7 +162,11 @@ const [showDeleteChoice, setShowDeleteChoice] = useState(false);
           receiver_id: selectedChatUser.id,
           sender_name: senderName,
           audio_url: data.publicUrl,
-          content: '🎤 Voice note'
+          content: '🎤 Voice note',
+          reply_to_id: replyTo?.id || null,
+reply_to_text: replyTo?.content || null,
+reply_to_sender: replyTo?.sender_name || null,
+reply_to_image_url: replyTo?.image_url || null,
         });
         if (msgError) throw new Error('Voice message could not be saved: ' + msgError.message);
               await notifyReceiver(`🎙️ New Voice Note from ${senderName}`, 'Sent you a voice note');
@@ -169,6 +174,7 @@ const [showDeleteChoice, setShowDeleteChoice] = useState(false);
         setPendingAudioBlob(null);
         setPendingAudioUrl(null);
         setInboxMessage('');
+        setReplyTo(null);
       } catch (err) {
         setInboxMessage(err.message);
       } finally {
@@ -187,9 +193,14 @@ const [showDeleteChoice, setShowDeleteChoice] = useState(false);
         receiver_id: selectedChatUser.id,
         sender_name: senderName,
         content: msg
+        reply_to_id: replyTo?.id || null,
+reply_to_text: replyTo?.content || null,
+reply_to_sender: replyTo?.sender_name || null,
+reply_to_image_url: replyTo?.image_url || null,
       });
       if (error) throw new Error('Message could not be sent. Check RLS for messages: ' + error.message);
             await notifyReceiver(`💬 New Message from ${senderName}`, msg.slice(0, 80));
+      setReplyTo(null);
     } catch (err) {
       setInboxMessage(err.message);
       setText(msg);
@@ -222,11 +233,16 @@ const [showDeleteChoice, setShowDeleteChoice] = useState(false);
         receiver_id: selectedChatUser.id,
         sender_name: senderName,
         content: label,
-        image_url: data.publicUrl
+        image_url: data.publicUrl,
+        reply_to_id: replyTo?.id || null,
+reply_to_text: replyTo?.content || null,
+reply_to_sender: replyTo?.sender_name || null,
+reply_to_image_url: replyTo?.image_url || null,
       });
       if (error) throw new Error('Media could not be saved: ' + error.message);
       await notifyReceiver(`${label} from ${senderName}`, `Sent you a ${isVideo ? 'video' : 'photo'}`);
       setInboxMessage(`${label} sent! 🆓 FREE`);
+      setReplyTo(null);
     } catch (err) {
       setInboxMessage(err.message);
     } finally {
@@ -415,6 +431,7 @@ return (
 <div className="fixed inset-0 z-50 bg-black/70 flex items-end justify-center" onClick={closeMsgMenu}>
 <div className="bg-slate-900 w-full max-w-md rounded-t-2xl p-4 space-y-2" onClick={(e)=>e.stopPropagation()}>
 <p className="text-center text-xs text-slate-400">Message options</p>
+<button onClick={() => { setReplyTo(selectedMsg); closeMsgMenu(); }} className="w-full text-left p-3 rounded-xl bg-slate-800">↩️ Reply</button>
 {selectedMsg.content && <button onClick={doCopy} className="w-full text-left p-3 rounded-xl bg-slate-800">📋 Copy Text</button>}
 {selectedMsg.isMine && selectedMsg.content && !selectedMsg.is_deleted && <button onClick={startEdit} className="w-full text-left p-3 rounded-xl bg-slate-800">✏️ Edit Message</button>}
 <button onClick={()=>{setShowMsgMenu(false); setShowForward(true);}} className="w-full text-left p-3 rounded-xl bg-slate-800">➡️ Forward</button>
@@ -454,13 +471,19 @@ return (
               <div className={`max-w-[78%] rounded-2xl px-3 py-2 text-xs ${mine ? 'zenith-gold font-semibold' : 'bg-slate-800 text-white'}`}>
                 <p className="text-[9px] opacity-70 mb-0.5">{mine ? 'You' : m.sender_name}</p>
 <button onClick={()=>openMsgMenu({...m, isMine: mine})} className="float-right text-[14px] opacity-70 px-1">⋮</button>
-                {m.is_deleted ? <p className="italic opacity-60">This message was deleted</p> : (<>
+{(m.reply_to_text || m.reply_to_image_url) && (
+  <div className="bg-black/30 border-l-2 border-amber-400 p-1.5 rounded text-[11px] mb-1">
+    <div className="text-amber-400">{mine ? `You replied to ${m.reply_to_sender}` : `${m.sender_name} replied to you`}</div>
+    {m.reply_to_image_url && <img src={m.reply_to_image_url} className="w-10 h-10 rounded object-cover mt-1" />}
+    {m.reply_to_text && <div className="truncate">{m.reply_to_text}</div>}
+  </div>
+)}
+{m.is_deleted ? <p className="italic opacity-60">This message was deleted</p> : (<>
                         {m.image_url && (
                         isVideoUrl(m.image_url) ? (
                           <div className="mb-1">
                             <video
                               src={m.image_url}
-                              controls
                               playsInline
                               preload="metadata"
                  onClick={() => setPreviewImage(m.image_url)}
@@ -523,7 +546,16 @@ return (
         </div>
       )}
 
-      <form onSubmit={sendText} className="flex gap-2">
+{replyTo && (
+  <div className="mx-3 mb-2 flex items-center justify-between rounded-lg border-l-4 border-emerald-500 bg-slate-800 px-3 py-2">
+    <div>
+      <p className="text-xs font-bold text-emerald-400">Replying to {replyTo.sender_name}</p>
+      <p className="truncate text-xs text-slate-300">{replyTo.content || 'Photo'}</p>
+    </div>
+    <button onClick={() => setReplyTo(null)} className="text-lg text-slate-400">✕</button>
+  </div>
+)}   
+<form onSubmit={sendText} className="flex gap-2">
         <button type="button" onClick={toggleRecordVoice} disabled={isBlocked} title={recording ? 'Stop recording to review' : 'Record voice note'} className={`p-2.5 rounded-xl ${recording ? 'bg-rose-600 animate-pulse' : 'bg-slate-800 text-amber-400'} disabled:opacity-40`}>
           {recording ? <Square className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
         </button>
