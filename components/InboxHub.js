@@ -192,7 +192,7 @@ reply_to_image_url: replyTo?.image_url || null,
         sender_id: currentUser.id,
         receiver_id: selectedChatUser.id,
         sender_name: senderName,
-        content: msg
+        content: msg,
         reply_to_id: replyTo?.id || null,
 reply_to_text: replyTo?.content || null,
 reply_to_sender: replyTo?.sender_name || null,
