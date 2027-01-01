@@ -465,19 +465,13 @@ return (
                               preload="metadata"
                               className="rounded-xl w-full max-h-[240px] bg-black"
                             />
-                            <button
-                              type="button"
-                              onClick={() => setPreviewImage(m.image_url)}
-                              className="text-[10px] underline opacity-80 mt-1 block"
-                            >
-                              Open Fullscreen Video
-                            </button>
+            
                           </div>
                         ) : (
                           <img
                             src={m.image_url}
                             alt="Chat photo"
-                            onClick={() => setPreviewImage(m.image_url)}
+                            onClick={() => {}} 
                             className="rounded-xl w-full max-h-[200px] object-cover cursor-pointer mb-1"
                           />
                         )
@@ -500,51 +494,6 @@ return (
           );
         })}
       </div>
-
-            {previewImage && (
-        <div
-          className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4"
-          onClick={() => setPreviewImage(null)}
-        >
-          <div
-            className="relative max-w-md w-full flex flex-col items-center"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setPreviewImage(null)}
-              className="absolute -top-10 right-0 bg-white text-black rounded-full p-1.5 z-10"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            {isVideoUrl(previewImage) ? (
-              <video
-  src={previewImage}
-  controls
-  autoPlay
-  muted
-  playsInline
-  preload="metadata"
-  disablePictureInPicture
-  className="w-full max-h-[80vh] rounded-2xl bg-black"
-/>
-) : (
-<img
-  src={previewImage}
-  alt="Full photo"
-  draggable={false}
-  onContextMenu={(e) => e.preventDefault()}
-  onClick={() => setPreviewImage(null)}
-  className="w-full max-h-[80vh] object-contain rounded-2xl cursor-pointer select-none"
-  style={{ touchAction: "manipulation" }}
-/>
-  
-      )}
-</div>
-</div>
-)}
-
-
             {pendingAudioUrl && !recording && (
         <div className="flex items-center justify-between gap-2 bg-slate-900/95 border border-amber-500/40 rounded-2xl px-3 py-2">
           <VoiceAudio src={pendingAudioUrl} />
