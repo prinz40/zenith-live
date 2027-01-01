@@ -463,6 +463,7 @@ return (
                               controls
                               playsInline
                               preload="metadata"
+                 onClick={() => setPreviewImage(m.image_url)}
                               className="rounded-xl w-full max-h-[240px] bg-black"
                             />
             
@@ -471,7 +472,7 @@ return (
                           <img
                             src={m.image_url}
                             alt="Chat photo"
-                            onClick={() => {}} 
+                            onClick={() => setPreviewImage(m.image_url)}
                             className="rounded-xl w-full max-h-[200px] object-cover cursor-pointer mb-1"
                           />
                         )
@@ -494,6 +495,25 @@ return (
           );
         })}
       </div>
+{previewImage && (
+  <div className="fixed inset-0 z-50 bg-black flex flex-col" onClick={() => setPreviewImage(null)}>
+    <div className="flex justify-between items-center p-3 text-white" onClick={(e) => e.stopPropagation()}>
+      <button onClick={() => setPreviewImage(null)} className="text-2xl">←</button>
+      <div className="flex gap-4 text-xl">
+        <a href={previewImage} download>⬇️</a>
+        <button onClick={() => setPreviewImage(null)}>✕</button>
+      </div>
+    </div>
+    <div className="flex-1 flex items-center justify-center overflow-hidden" onClick={(e) => e.stopPropagation()}>
+      {isVideoUrl(previewImage) ? (
+        <video src={previewImage} controls autoPlay playsInline className="max-h-full max-w-full" />
+      ) : (
+        <img src={previewImage} alt="Full" className="max-h-full max-w-full object-contain" />
+      )}
+    </div>
+    <div className="p-3 text-white/70 text-center text-sm">Tap outside or ✕ to go back to chat</div>
+  </div>
+)}
             {pendingAudioUrl && !recording && (
         <div className="flex items-center justify-between gap-2 bg-slate-900/95 border border-amber-500/40 rounded-2xl px-3 py-2">
           <VoiceAudio src={pendingAudioUrl} />
