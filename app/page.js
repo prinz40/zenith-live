@@ -186,7 +186,7 @@ const COUNTRY_CODES = {
 };
 const COUNTRIES = ['All Countries', ...Object.keys(COUNTRY_CODES)];
 export default function ZenithLiveApp() {
-  const [activeTab, setActiveTab] = useState('feed');
+  const [activeTab, setActiveTab] = useState(() => { try { return localStorage.getItem('zenith_tab') || 'feed'; } catch { return 'feed'; } });
   const [currentUser, setCurrentUser] = useState(null);
   const [myProfile, setMyProfile] = useState(null);
   const [users, setUsers] = useState([]);
@@ -210,6 +210,9 @@ export default function ZenithLiveApp() {
   const t = setInterval(loadUnread, 3500);
   return () => clearInterval(t);
 }, [currentUser?.id]);
+  useEffect(() => { try { localStorage.setItem('zenith_tab', activeTab); } catch {} }, [activeTab]);
+useEffect(() => { try { if (selectedChatUser?.id) localStorage.setItem('zenith_chat', selectedChatUser.id); else localStorage.removeItem('zenith_chat'); } catch {} }, [selectedChatUser?.id]);
+useEffect(() => { try { const cid = localStorage.getItem('zenith_chat'); if (cid && users?.length && !selectedChatUser) { const u = users.find(x => String(x.id) === String(cid)); if (u) setSelectedChatUser(u); } } catch {} }, [users?.length]);
   const [isSignUp, setIsSignUp] = useState(true);
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [fullName, setFullName] = useState(''); const [age, setAge] = useState('22'); const [country, setCountry] = useState('Nigeria'); const [bio, setBio] = useState('');
     const [phoneLocal, setPhoneLocal] = useState(''); const [otpStep, setOtpStep] = useState(false); const [otpCode, setOtpCode] = useState(''); const [resendingOtp, setResendingOtp] = useState(false);
