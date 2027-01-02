@@ -2,6 +2,7 @@ import './globals.css';
 import Script from 'next/script';
 
 export const metadata = {
+  metadataBase: new URL('https://zenith-live-one.vercel.app/'),
   title: 'Zenith — Connect, Play & Earn',
   description: 'Zenith Live Global Connect & Play. Connect, play games, and grow.',
   manifest: '/manifest.json',
@@ -11,14 +12,14 @@ export const metadata = {
     description: 'Your world. Your people. Your game.',
     url: 'https://zenith-live-one.vercel.app/',
     siteName: 'Zenith',
-    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'Zenith Live' }],
+    images: [{ url: 'https://zenith-live-one.vercel.app/og-image.png', width: 1200, height: 630, alt: 'Zenith Live' }],
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Zenith — Connect, Play & Earn',
     description: 'Your world. Your people. Your game.',
-    images: ['/og-image.png'],
+    images: ['https://zenith-live-one.vercel.app/og-image.png'],
   },
 };
 
