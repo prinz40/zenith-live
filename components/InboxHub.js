@@ -124,16 +124,21 @@ const [showDeleteChoice, setShowDeleteChoice] = useState(false);
   }, [messages]);
 
     useEffect(() => {
-    if (!currentUser || !selectedChatUser) return;
-    setMessages([]);
-    setInboxMessage('');
-    setPreviewImage(null);
-    fetchMessages();
+  if (!currentUser) return;
+  fetchUnread();
+  const interval = setInterval(() => { fetchUnread(); }, 3500);
+  return () => clearInterval(interval);
+}, [currentUser?.id]);
 
-    const interval = setInterval(() => { fetchMessages(); fetchUnread(); }, 3500);
-
-    return () => clearInterval(interval);
-  }, [currentUser?.id, selectedChatUser?.id]);
+useEffect(() => {
+  if (!currentUser || !selectedChatUser) return;
+  setMessages([]);
+  setInboxMessage('');
+  setPreviewImage(null);
+  fetchMessages();
+  const interval = setInterval(() => { fetchMessages(); fetchUnread(); }, 3500);
+  return () => clearInterval(interval);
+}, [currentUser?.id, selectedChatUser?.id]);
 
   const fetchMessages = async () => {
     try {
