@@ -1,0 +1,30 @@
+{
+  "name": "Zenith Live",
+  "short_name": "Zenith",
+  "description": "Zenith Live Global Connect & Play. Connect, play games, and grow.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080a2a",
+  "theme_color": "#080a2a",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
