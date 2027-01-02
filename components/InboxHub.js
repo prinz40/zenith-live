@@ -53,9 +53,44 @@ const VoiceAudio = ({ src }) => {
 };
 
 
-export default function InboxHub({ currentUser, myProfile, users, selectedChatUser, setSelectedChatUser, requireVip, onStartCall }) {
-  
+export default function InboxHub({ currentUser, myProfile, users, selectedChatUser, setSelectedChatUser, requireVip, onStartCall , onUnreadChange }) {
   const [messages, setMessages] = useState([]);
+  const [unreadMap, setUnreadMap] = useState({});
+const [totalUnread, setTotalUnread] = useState(0);
+const prevMsgIdsRef = useRef(new Set());
+const audioCtxRef = useRef(null);
+
+const playDing = () => {
+  try {
+    if (!audioCtxRef.current) audioCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = audioCtxRef.current;
+    if (ctx.state === 'suspended') ctx.resume();
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.frequency.value = 880; o.type = 'sine';
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+    o.start(); o.stop(ctx.currentTime + 0.4);
+  } catch(e) {}
+};
+
+const fetchUnread = async () => {
+  if (!currentUser?.id) return;
+  const { data } = await supabase.from('messages').select('id,sender_id').eq('receiver_id', currentUser.id).eq('is_read', false);
+  if (!data) return;
+  const map = {};
+  data.forEach(m => { map[m.sender_id] = (map[m.sender_id] || 0) + 1; });
+  setUnreadMap(map);
+  setTotalUnread(data.length);
+  if (typeof onUnreadChange === 'function') onUnreadChange(data.length);
+};
+
+const markChatAsRead = async (otherId) => {
+  if (!currentUser?.id || !otherId) return;
+  await supabase.from('messages').update({ is_read: true }).eq('receiver_id', currentUser.id).eq('sender_id', otherId).eq('is_read', false);
+  setUnreadMap(prev => { const n = {...prev}; delete n[otherId]; return n; });
+};
   const [text, setText] = useState('');
   const [recording, setRecording] = useState(false);
 const [recordSecs, setRecordSecs] = useState(0);
@@ -95,9 +130,7 @@ const [showDeleteChoice, setShowDeleteChoice] = useState(false);
     setPreviewImage(null);
     fetchMessages();
 
-    const interval = setInterval(() => {
-      fetchMessages();
-    }, 3500);
+    const interval = setInterval(() => { fetchMessages(); fetchUnread(); }, 3500);
 
     return () => clearInterval(interval);
   }, [currentUser?.id, selectedChatUser?.id]);
@@ -106,7 +139,7 @@ const [showDeleteChoice, setShowDeleteChoice] = useState(false);
     try {
       const { data, error } = await supabase
         .from('messages')
-        .select('id, sender_id, receiver_id, sender_name, content, image_url, audio_url, is_deleted, deleted_for, reply_to_id, reply_to_text, reply_to_sender, reply_to_image_url, created_at')
+        .select('id, sender_id, receiver_id, sender_name, content, image_url, audio_url, is_deleted, deleted_for, reply_to_id, reply_to_text, reply_to_sender, reply_to_image_url, created_at, is_read')
         .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${selectedChatUser.id}),and(sender_id.eq.${selectedChatUser.id},receiver_id.eq.${currentUser.id})`)
         .order('created_at', { ascending: true })
         .limit(50);
@@ -123,6 +156,14 @@ const [showDeleteChoice, setShowDeleteChoice] = useState(false);
             audio_url: m.audio_url && m.audio_url.length > 500000 ? null : m.audio_url,
           }));
         setMessages(clean);
+        const incoming = clean.filter(m => m.receiver_id === currentUser.id && m.sender_id === selectedChatUser?.id);
+const newOnes = clean.filter(m => m.receiver_id === currentUser.id && m.sender_id !== currentUser.id && !prevMsgIdsRef.current.has(m.id));
+if (newOnes.length > 0) {
+  if (!selectedChatUser || newOnes.some(m => m.sender_id !== selectedChatUser.id)) playDing();
+  if (selectedChatUser) markChatAsRead(selectedChatUser.id);
+}
+prevMsgIdsRef.current = new Set(clean.map(m => m.id));
+fetchUnread();
       }
     } catch (err) {
       setInboxMessage('Chat error: ' + err.message);
@@ -345,7 +386,7 @@ reply_to_image_url: replyTo?.image_url || null,
         <p className="text-[11px] text-slate-400">Private 1-to-1 chat. <span className="text-emerald-400 font-bold">FREE for everyone — Chat + Pictures FREE.</span> Voice & Video Calls are VIP. Clean, moderated community — no explicit content allowed.</p>
         {otherUsers.length === 0 && <div className="zenith-card p-4 rounded-2xl text-center text-xs text-slate-400">No members yet. Be the first to sign up and invite friends to Zenith Live!</div>}
         {otherUsers.map((u) => (
-          <div key={u.id} onClick={() => setSelectedChatUser(u)} className="zenith-card p-3.5 rounded-2xl flex items-center justify-between cursor-pointer">
+          <div key={u.id} onClick={() => { setSelectedChatUser(u); markChatAsRead(u.id); }} className="zenith-card p-3.5 rounded-2xl flex items-center justify-between cursor-pointer">
             <div className="flex items-center gap-3">
               {u.avatar_url ? <img src={u.avatar_url} alt={u.full_name} className="w-10 h-10 rounded-full object-cover border border-amber-500/30" /> : <div className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center font-black text-amber-400">{(u.full_name || 'Z')[0]}</div>}
               <div>
@@ -353,6 +394,7 @@ reply_to_image_url: replyTo?.image_url || null,
                 <p className="text-xs text-slate-400">{u.country} • Tap to message FREE • {u.age} yrs</p>
               </div>
             </div>
+  {unreadMap[u.id] > 0 && (<span className="ml-1 min-w-[20px] h-5 px-1 rounded-full bg-red-600 text-white text-[11px] font-bold flex items-center justify-center">{unreadMap[u.id] > 99 ? '99+' : unreadMap[u.id]}</span>)}
             <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-1 rounded-full font-bold">FREE CHAT</span>
           </div>
         ))}
