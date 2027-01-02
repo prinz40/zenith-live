@@ -118,10 +118,16 @@ const [editText, setEditText] = useState('');
 const [showForward, setShowForward] = useState(false);
 const [showDeleteChoice, setShowDeleteChoice] = useState(false);
   const otherUsers = (users || []).filter(u => u.id !== currentUser?.id);
-  // Auto-scroll to latest message
-  useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [messages]);
+  // Auto-scroll: only if user is already near bottom, or chat just changed
+const lastChatIdRef = useRef(null);
+useEffect(() => {
+  const el = scrollRef.current;
+  if (!el) return;
+  const chatChanged = lastChatIdRef.current !== selectedChatUser?.id;
+  lastChatIdRef.current = selectedChatUser?.id;
+  const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 200;
+  if (chatChanged || nearBottom) el.scrollTop = el.scrollHeight;
+}, [messages, selectedChatUser?.id]);
 
     useEffect(() => {
   if (!currentUser) return;
