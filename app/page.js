@@ -199,6 +199,7 @@ export default function ZenithLiveApp() {
   const [activeCallUser, setActiveCallUser] = useState(null);
   const [viewingUser, setViewingUser] = useState(null);
   const [showAuth, setShowAuth] = useState(false);
+  const [inboxUnread, setInboxUnread] = useState(0);
   const [isSignUp, setIsSignUp] = useState(true);
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [fullName, setFullName] = useState(''); const [age, setAge] = useState('22'); const [country, setCountry] = useState('Nigeria'); const [bio, setBio] = useState('');
     const [phoneLocal, setPhoneLocal] = useState(''); const [otpStep, setOtpStep] = useState(false); const [otpCode, setOtpCode] = useState(''); const [resendingOtp, setResendingOtp] = useState(false);
@@ -747,7 +748,7 @@ export default function ZenithLiveApp() {
                 {activeTab === 'play' && <PlayLounge currentUser={currentUser} myProfile={myProfile} refreshProfile={refreshProfile} requireVip={requireVip} onOpenWallet={() => setActiveTab('wallet')} />}
 
         {activeTab === 'live' && <LiveCallHub currentUser={currentUser} myProfile={myProfile} activeCallUser={activeCallUser} setActiveCallUser={setActiveCallUser} refreshProfile={refreshProfile} requireVip={requireVip} />}
-        {activeTab === 'inbox' && <InboxHub currentUser={currentUser} myProfile={myProfile} users={users} selectedChatUser={selectedChatUser} setSelectedChatUser={setSelectedChatUser} requireVip={requireVip} onStartCall={handleStartCall} sendNotif={sendNotif} />}
+        {activeTab === 'inbox' && <InboxHub currentUser={currentUser} myProfile={myProfile} users={users} selectedChatUser={selectedChatUser} setSelectedChatUser={setSelectedChatUser} requireVip={requireVip} onStartCall={handleStartCall} sendNotif={sendNotif} onUnreadChange={(n) => setInboxUnread(n)} />}
 
         {activeTab === 'wallet' && <WalletHub currentUser={currentUser} myProfile={myProfile} users={users} refreshProfile={refreshProfile} />}
         {activeTab === 'admin' && <AdminHub currentUser={currentUser} users={users} refreshUsers={fetchUsers} />}
@@ -811,7 +812,7 @@ export default function ZenithLiveApp() {
           <button onClick={() => setActiveTab('discover')} className={`flex flex-col items-center gap-0.5 py-1.5 rounded-xl ${activeTab === 'discover' ? 'text-amber-400 bg-amber-500/10' : 'text-slate-400'}`}><Globe className="w-5 h-5" /><span className="text-[9px] font-bold">Discover</span></button>
           <button onClick={() => setActiveTab('play')} className={`flex flex-col items-center gap-0.5 py-1.5 rounded-xl ${activeTab === 'play' ? 'text-amber-400 bg-amber-500/10' : 'text-slate-400'}`}><Gamepad2 className="w-5 h-5" /><span className="text-[9px] font-bold">Play</span></button>
           <button onClick={() => setActiveTab('live')} className={`flex flex-col items-center gap-0.5 py-1.5 rounded-xl ${activeTab === 'live' ? 'text-amber-400 bg-amber-500/10' : 'text-slate-400'}`}><Video className="w-5 h-5" /><span className="text-[9px] font-bold">Live</span></button>
-          <button onClick={() => setActiveTab('inbox')} className={`flex flex-col items-center gap-0.5 py-1.5 rounded-xl ${activeTab === 'inbox' ? 'text-amber-400 bg-amber-500/10' : 'text-slate-400'}`}><MessageCircle className="w-5 h-5" /><span className="text-[9px] font-bold">Inbox</span></button>
+          <button onClick={() => setActiveTab('inbox')} className={`reltive flex flex-col items-center gap-0.5 py-1.5 rounded-xl ${activeTab === 'inbox' ? 'text-amber-400 bg-amber-500/10' : 'text-slate-400'}`}><MessageCircle className="w-5 h-5" />{inboxUnread > 0 && (<span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">{inboxUnread > 99 ? '99+' : inboxUnread}</span>)}<span className="text-[9px] font-bold">Inbox</span></button>
           <button onClick={() => setActiveTab('profile')} className={`flex flex-col items-center gap-0.5 py-1.5 rounded-xl ${activeTab === 'profile' ? 'text-amber-400 bg-amber-500/10' : 'text-slate-400'}`}><User className="w-5 h-5" /><span className="text-[9px] font-bold">Profile</span></button>
         </div>
       </nav>
