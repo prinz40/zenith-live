@@ -200,6 +200,16 @@ export default function ZenithLiveApp() {
   const [viewingUser, setViewingUser] = useState(null);
   const [showAuth, setShowAuth] = useState(false);
   const [inboxUnread, setInboxUnread] = useState(0);
+  useEffect(() => {
+  if (!currentUser?.id) return;
+  const loadUnread = async () => {
+    const { data } = await supabase.from('messages').select('id').eq('receiver_id', currentUser.id).eq('is_read', false);
+    if (data) setInboxUnread(data.length);
+  };
+  loadUnread();
+  const t = setInterval(loadUnread, 3500);
+  return () => clearInterval(t);
+}, [currentUser?.id]);
   const [isSignUp, setIsSignUp] = useState(true);
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [fullName, setFullName] = useState(''); const [age, setAge] = useState('22'); const [country, setCountry] = useState('Nigeria'); const [bio, setBio] = useState('');
     const [phoneLocal, setPhoneLocal] = useState(''); const [otpStep, setOtpStep] = useState(false); const [otpCode, setOtpCode] = useState(''); const [resendingOtp, setResendingOtp] = useState(false);
