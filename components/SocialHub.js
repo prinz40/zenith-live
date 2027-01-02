@@ -284,6 +284,7 @@ const getFilterStyle = () => {
 
   const handleCreatePost = async () => {
     if (!newPost.trim() && mediaList.length === 0 && !mediaUrl.trim()) return;
+    if (handleCreatePost._busy) return; handleCreatePost._busy = true; setTimeout(() => { handleCreatePost._busy = false; }, 3000);
     let finalMediaUrl = mediaUrl || null;
 let finalMediaType = mediaList[0] ? mediaList[0].type : mediaType;
 if (mediaList[0] && mediaList[0].file) {
