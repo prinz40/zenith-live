@@ -118,15 +118,16 @@ const [editText, setEditText] = useState('');
 const [showForward, setShowForward] = useState(false);
 const [showDeleteChoice, setShowDeleteChoice] = useState(false);
   const otherUsers = (users || []).filter(u => u.id !== currentUser?.id);
-  // Auto-scroll: only if user is already near bottom, or chat just changed
+  // Auto-scroll: only follow if user was already at bottom
 const lastChatIdRef = useRef(null);
+const stickToBottomRef = useRef(true);
 useEffect(() => {
   const el = scrollRef.current;
   if (!el) return;
   const chatChanged = lastChatIdRef.current !== selectedChatUser?.id;
   lastChatIdRef.current = selectedChatUser?.id;
-  const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 200;
-  if (chatChanged || nearBottom) el.scrollTop = el.scrollHeight;
+  if (chatChanged) stickToBottomRef.current = true;
+  if (stickToBottomRef.current) requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
 }, [messages, selectedChatUser?.id]);
 
     useEffect(() => {
@@ -478,7 +479,7 @@ return (
 
       {inboxMessage && <div className="bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-3 rounded-xl">{inboxMessage}</div>}
 
-      <div ref={scrollRef} className="h-[62vh] overflow-y-auto space-y-2 p-2 bg-[#0a0a14] rounded-2xl border border-slate-800">
+      <div ref={scrollRef} onScroll={(e) => { const el = e.currentTarget; stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 200; }} className="h-[62vh] overflow-y-auto space-y-2 p-2 bg-[#0a0a14] rounded-2xl border border-slate-800">
         
         {showMsgMenu && selectedMsg && (
 <div className="fixed inset-0 z-50 bg-black/70 flex items-end justify-center" onClick={closeMsgMenu}>
